@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -100,7 +101,7 @@ fun HomeScreen(state: AppState) {
     }
 
     LazyColumn(
-        Modifier.fillMaxSize().padding(horizontal = 16.dp),
+        Modifier.fillMaxSize().imePadding().padding(horizontal = 16.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
         item {
@@ -161,7 +162,7 @@ fun HomeScreen(state: AppState) {
                                 }
                             }
                             Text(
-                                profile.name, maxLines = 1,
+                                profile.name, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
                                 style = MaterialTheme.typography.bodySmall,
                                 fontWeight = FontWeight.Bold
                             )
@@ -221,21 +222,18 @@ private fun AccountCard(state: AppState, profile: AccountProfile) {
         ActivityResultContracts.PickVisualMedia()
     ) { uri -> if (uri != null) state.setAvatarFromUri(profile.id, uri) }
 
-    NeoCard(
-        background = Color(CardColors.argbAt(profile.colorIndex)),
-        onClick = { state.openAccount(profile.id) }
-    ) {
+    NeoCard(onClick = { state.openAccount(profile.id) }) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Avatar(profile)
             Spacer(Modifier.width(12.dp))
             Column(Modifier.weight(1f)) {
-                Text(profile.name, style = MaterialTheme.typography.titleLarge, maxLines = 1)
+                Text(profile.name, style = MaterialTheme.typography.titleLarge, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
                 val subtitle = when {
                     profile.sessionExpired -> "Sesi kedaluwarsa, login lagi"
                     profile.detectedName.isNotBlank() -> profile.detectedName
                     else -> "Ketuk untuk membuka"
                 }
-                Text(subtitle, style = MaterialTheme.typography.bodyMedium, maxLines = 1)
+                Text(subtitle, style = MaterialTheme.typography.bodyMedium, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis, color = KaitColors.Muted)
             }
             if (profile.unreadCount > 0) {
                 NeoChip("${profile.unreadCount} baru", Color(0xFFD62828).copy(alpha = 0.25f))
@@ -342,10 +340,10 @@ private fun AccountCard(state: AppState, profile: AccountProfile) {
 
         Spacer(Modifier.height(10.dp))
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            NeoButton("Buka", background = KaitColors.White) { state.openAccount(profile.id) }
+            NeoButton("Buka", background = KaitColors.Amber) { state.openAccount(profile.id) }
             NeoButton(
                 if (state.quotaSyncingId == profile.id) "Menyinkron..." else "Sinkron Kuota",
-                background = KaitColors.White
+                background = KaitColors.Paper
             ) { state.syncQuota(profile.id) }
         }
     }
@@ -410,7 +408,7 @@ fun ProfileEditDialog(
                     CardColors.argb.forEachIndexed { index, argb ->
                         Box(
                             Modifier
-                                .size(34.dp)
+                                .size(48.dp)
                                 .background(Color(argb), CircleShape)
                                 .border(
                                     if (index == color) 3.dp else 0.dp,

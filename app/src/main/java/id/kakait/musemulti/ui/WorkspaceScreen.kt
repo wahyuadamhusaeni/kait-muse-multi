@@ -112,7 +112,7 @@ fun WorkspaceScreen(state: AppState, accountId: String) {
                         Spacer(Modifier.width(10.dp))
                         Column(Modifier.weight(1f, fill = false)) {
                             Text(
-                                profile.name, maxLines = 1,
+                                profile.name, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
                                 style = MaterialTheme.typography.titleMedium,
                                 fontWeight = FontWeight.Bold, color = KaitColors.Ink
                             )
@@ -250,23 +250,23 @@ fun WorkspaceScreen(state: AppState, accountId: String) {
                 horizontalArrangement = Arrangement.SpaceEvenly,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                BottomAction(Icons.AutoMirrored.Filled.Chat, "Chats") {
+                BottomAction(Icons.AutoMirrored.Filled.Chat, "Chats", Modifier.weight(1f)) {
                     state.pool.triggerWebAction(accountId, "hatch-chat-switcher-trigger")
                 }
-                BottomAction(Icons.Filled.Search, "Search") {
+                BottomAction(Icons.Filled.Search, "Search", Modifier.weight(1f)) {
                     state.pool.triggerWebAction(accountId, "hatch-nav-search")
                 }
-                BottomAction(Icons.Filled.Home, "Beranda") {
+                BottomAction(Icons.Filled.Home, "Beranda", Modifier.weight(1f)) {
                     state.pool.peek(accountId)?.loadUrl(WebPool.HOME_URL)
                 }
-                BottomAction(Icons.Filled.Refresh, "Muat Ulang") {
+                BottomAction(Icons.Filled.Refresh, "Muat Ulang", Modifier.weight(1f)) {
                     state.pool.peek(accountId)?.reload()
                 }
-                BottomAction(Icons.Filled.Settings, "Settings") {
+                BottomAction(Icons.Filled.Settings, "Settings", Modifier.weight(1f)) {
                     state.pool.triggerWebAction(accountId, "hatch-dock-more")
                 }
-                Box {
-                    BottomAction(Icons.Filled.MoreVert, "Lainnya") {
+                Box(Modifier.weight(1f)) {
+                    BottomAction(Icons.Filled.MoreVert, "Lainnya", Modifier.fillMaxWidth()) {
                         overflowOpen = true
                     }
                     DropdownMenu(
@@ -303,22 +303,28 @@ fun WorkspaceScreen(state: AppState, accountId: String) {
 }
 
 @Composable
-private fun BottomAction(icon: ImageVector, label: String, onClick: () -> Unit) {
+private fun BottomAction(
+    icon: ImageVector,
+    label: String,
+    modifier: Modifier = Modifier,
+    onClick: () -> Unit
+) {
     Column(
-        Modifier
+        modifier
             .clickable { onClick() }
             .heightIn(min = 56.dp)
-            .padding(horizontal = 8.dp, vertical = 6.dp),
+            .padding(horizontal = 2.dp, vertical = 6.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center
     ) {
         Icon(icon, contentDescription = label, tint = KaitColors.Ink, modifier = Modifier.size(24.dp))
         Text(
             label,
-            fontSize = 11.sp,
+            fontSize = 10.sp,
             fontWeight = FontWeight.Bold,
             color = KaitColors.Ink,
-            maxLines = 1
+            maxLines = 1,
+            overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis
         )
     }
 }

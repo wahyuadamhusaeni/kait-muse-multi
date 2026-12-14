@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.LocalContentColor
@@ -107,6 +108,9 @@ fun KaitTheme(content: @Composable () -> Unit) {
             onBackground = KaitColors.Ink,
             surface = KaitColors.White,
             onSurface = KaitColors.Ink,
+            surfaceVariant = Color(0xFF232833),
+            onSurfaceVariant = KaitColors.Muted,
+            outline = Color(0xFF3A4152),
             error = Color(0xFFFF8A80)
         )
     } else {
@@ -119,6 +123,9 @@ fun KaitTheme(content: @Composable () -> Unit) {
             onBackground = KaitColors.Ink,
             surface = KaitColors.White,
             onSurface = KaitColors.Ink,
+            surfaceVariant = Color(0xFFECEEF5),
+            onSurfaceVariant = KaitColors.Muted,
+            outline = Color(0xFFC9CEDA),
             error = Color(0xFFD32F2F)
         )
     }
@@ -198,12 +205,14 @@ fun NeoButton(
             .shadow(2.dp, shape, clip = false)
             .background(bg, shape)
             .clickable(enabled = enabled) { onClick() }
+            .heightIn(min = 48.dp)
             .padding(horizontal = 18.dp, vertical = 12.dp)
     ) {
         Text(
             text,
             style = MaterialTheme.typography.labelLarge,
-            color = if (bg.luminance() < 0.35f) Color.White else KaitColors.Ink
+            color = if (bg.luminance() < 0.35f) Color.White else KaitColors.Ink,
+            textAlign = androidx.compose.ui.text.style.TextAlign.Center
         )
     }
 }

@@ -24,6 +24,8 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.padding
@@ -374,10 +376,12 @@ private fun LockScreen(
             .background(KaitColors.Paper)
             .statusBarsPadding()
             .navigationBarsPadding()
+            .imePadding()
+            .verticalScroll(androidx.compose.foundation.rememberScrollState())
             .padding(20.dp),
         verticalArrangement = Arrangement.Center
     ) {
-        NeoCard(background = KaitColors.Amber) {
+        NeoCard {
             Text("Kait Muse Multi", style = MaterialTheme.typography.headlineLarge)
             Text(
                 "Masukkan PIN untuk membuka sesi akun-akunmu.",

@@ -1,12 +1,18 @@
 package id.kakait.musemulti.ui
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -122,7 +128,7 @@ fun GroupScreen(state: AppState) {
     }
 
     LazyColumn(
-        Modifier.fillMaxSize().padding(horizontal = 16.dp),
+        Modifier.fillMaxSize().imePadding().padding(horizontal = 16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         item {
@@ -144,7 +150,13 @@ fun GroupScreen(state: AppState) {
                     state.profiles.forEach { profile ->
                         Row(
                             verticalAlignment = Alignment.CenterVertically,
-                            modifier = Modifier.fillMaxWidth()
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clickable {
+                                    selected[profile.id] =
+                                        selected[profile.id] != true
+                                }
+                                .padding(vertical = 4.dp)
                         ) {
                             Checkbox(
                                 checked = selected[profile.id] == true,
@@ -163,7 +175,7 @@ fun GroupScreen(state: AppState) {
                         NeoButton("Pilih Semua", background = KaitColors.Mint) {
                             state.profiles.forEach { selected[it.id] = true }
                         }
-                        NeoButton("Kosongkan", background = KaitColors.White) {
+                        NeoButton("Kosongkan", background = KaitColors.Paper) {
                             selected.clear()
                         }
                     }
@@ -189,15 +201,24 @@ fun GroupScreen(state: AppState) {
             }
         }
         items(messages.toList(), key = { it.accountId + it.hashCode() }) { message ->
-            NeoCard(background = Color(CardColors.argbAt(message.colorIndex))) {
+            NeoCard {
                 Row(verticalAlignment = Alignment.CenterVertically) {
+                    Box(
+                        Modifier
+                            .size(12.dp)
+                            .background(
+                                Color(CardColors.argbAt(message.colorIndex)),
+                                CircleShape
+                            )
+                    )
+                    Spacer(Modifier.padding(horizontal = 5.dp))
                     Text(
                         message.accountName,
                         style = MaterialTheme.typography.titleMedium,
                         fontWeight = FontWeight.Bold,
                         modifier = Modifier.weight(1f)
                     )
-                    if (message.pending) NeoChip("menunggu", KaitColors.White)
+                    if (message.pending) NeoChip("menunggu", KaitColors.Lilac)
                 }
                 Spacer(Modifier.height(6.dp))
                 Text(message.text, style = MaterialTheme.typography.bodyMedium)
