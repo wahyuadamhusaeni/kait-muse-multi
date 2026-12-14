@@ -1,7 +1,7 @@
 # Kait Muse Multi
 
 Container Android multi-akun untuk muse.ai dengan isolasi sesi penuh per
-profil, gaya Neo-Brutalism, dan pemantauan kuota tiap akun.
+profil, gaya modern yang bersih, dan pemantauan kuota tiap akun.
 
 Dibuat oleh Wahyu Adam Husaeni. Terinspirasi dari
 [muse-multi karya gustitriprayoga](https://github.com/gustitriprayoga/muse-multi)
@@ -36,7 +36,7 @@ aplikasi ini ditulis sendiri dari nol.
   back mengikuti riwayat halaman, toolbar atas berisi Home, ganti akun
   cepat, muat ulang, serta pintasan Chats, Search, dan Settings yang
   memicu elemen web muse.ai.
-- **Kartu akun Neo-Brutalism**: kartu berwarna dengan border hitam tebal
+- **Kartu akun modern**: permukaan lembut, sudut membulat besar, bayangan halus, aksen indigo, mode gelap mengikuti sistem
   dan bayangan keras, grid mini semua akun, pencarian akun, avatar dari
   galeri, dan 8 pilihan warna kartu.
 - **Kuota otomatis**: sinkron Weekly dan Additional Tokens beserta tanggal
@@ -107,7 +107,7 @@ app/src/main/java/id/kakait/musemulti/
   MainActivity.kt        navigasi, kunci aplikasi, pemilih file
   data/                  model profil, kuota, penyimpanan, PIN
   web/                   pool WebView multi-profil, bridge, notifikasi
-  ui/                    tema Neo-Brutalism dan layar Akun, Grup, Monitor, Setelan
+  ui/                    tema modern dan layar Akun, Grup, Monitor, Setelan
   update/                pemeriksa dan pengunduh GitHub Releases
 ```
 

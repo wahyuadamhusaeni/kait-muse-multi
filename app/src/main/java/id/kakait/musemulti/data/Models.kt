@@ -7,13 +7,13 @@ import java.util.UUID
 /** Warna kartu yang bisa dipilih pengguna. Nilai disimpan sebagai indeks. */
 object CardColors {
     val names = listOf(
-        "Kuning Kait", "Mint", "Pink", "Biru Muda",
-        "Ungu Muda", "Oranye", "Hijau Daun", "Merah Bata"
+        "Indigo", "Teal", "Rose", "Biru",
+        "Ungu", "Amber", "Hijau", "Coral"
     )
-    // ARGB, selaras dengan palet Neo-Brutalism di ui/Theme.kt
+    // ARGB, warna aksen modern untuk avatar dan kartu akun
     val argb = listOf(
-        0xFFFFB000, 0xFF9BE8C3, 0xFFFFB3C7, 0xFFA8D8FF,
-        0xFFD3B8FF, 0xFFFFC48F, 0xFFB5E48C, 0xFFFF9B8A
+        0xFF5B5BD6, 0xFF0E9594, 0xFFE56399, 0xFF3E8EDE,
+        0xFF8E6BC8, 0xFFF0A020, 0xFF4CAF50, 0xFFFF7A59
     )
     fun argbAt(index: Int): Long = argb[((index % argb.size) + argb.size) % argb.size]
 }

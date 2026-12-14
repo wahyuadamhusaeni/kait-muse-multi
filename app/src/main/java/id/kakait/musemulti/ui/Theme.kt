@@ -1,8 +1,8 @@
 package id.kakait.musemulti.ui
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
@@ -10,16 +10,21 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.Typography
+import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
@@ -27,65 +32,117 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
 /**
- * Neo-Brutalism khas Kait: kertas hangat, border hitam tebal,
- * bayangan keras bergeser, blok warna pastel dan vivid.
+ * Bahasa desain modern Kait Muse Multi: permukaan lembut netral,
+ * satu aksen indigo elegan, sudut membulat besar, bayangan halus
+ * berlapis, tipografi bersih. Mode gelap mengikuti sistem.
+ *
+ * Nama warna dipertahankan dari versi lama supaya semua layar ikut
+ * berubah tanpa menyentuh logika: Paper adalah latar, White adalah
+ * permukaan kartu, Ink adalah teks utama, Amber adalah aksen utama,
+ * sisanya tint lembut untuk chip dan kartu berwarna.
  */
 object KaitColors {
-    val Paper = Color(0xFFFFF6E9)
-    val Ink = Color(0xFF111111)
-    val Amber = Color(0xFFFFB000)
-    val Mint = Color(0xFF9BE8C3)
-    val Pink = Color(0xFFFFB3C7)
-    val Sky = Color(0xFFA8D8FF)
-    val Lilac = Color(0xFFD3B8FF)
-    val Peach = Color(0xFFFFC48F)
-    val Leaf = Color(0xFFB5E48C)
-    val Brick = Color(0xFFFF9B8A)
-    val White = Color(0xFFFFFFFF)
-    val Muted = Color(0xFF5A5248)
+    var Paper by mutableStateOf(Color(0xFFF5F6FA))
+    var Ink by mutableStateOf(Color(0xFF16181D))
+    var Amber by mutableStateOf(Color(0xFF5B5BD6))
+    var Mint by mutableStateOf(Color(0xFFDFF3EA))
+    var Pink by mutableStateOf(Color(0xFFFBE3EC))
+    var Sky by mutableStateOf(Color(0xFFE1ECFB))
+    var Lilac by mutableStateOf(Color(0xFFE9E4FB))
+    var Peach by mutableStateOf(Color(0xFFFDEBD8))
+    var Leaf by mutableStateOf(Color(0xFFE4F3DC))
+    var Brick by mutableStateOf(Color(0xFFFBE0DB))
+    var White by mutableStateOf(Color(0xFFFFFFFF))
+    var Muted by mutableStateOf(Color(0xFF6B7280))
+
+    fun apply(dark: Boolean) {
+        if (dark) {
+            Paper = Color(0xFF0F1115)
+            Ink = Color(0xFFF2F4F8)
+            Amber = Color(0xFF8B8BF5)
+            Mint = Color(0xFF17352A)
+            Pink = Color(0xFF3A2230)
+            Sky = Color(0xFF1D2C42)
+            Lilac = Color(0xFF2A2445)
+            Peach = Color(0xFF3D2C1A)
+            Leaf = Color(0xFF24351D)
+            Brick = Color(0xFF3D2420)
+            White = Color(0xFF1A1D24)
+            Muted = Color(0xFF9AA3B2)
+        } else {
+            Paper = Color(0xFFF5F6FA)
+            Ink = Color(0xFF16181D)
+            Amber = Color(0xFF5B5BD6)
+            Mint = Color(0xFFDFF3EA)
+            Pink = Color(0xFFFBE3EC)
+            Sky = Color(0xFFE1ECFB)
+            Lilac = Color(0xFFE9E4FB)
+            Peach = Color(0xFFFDEBD8)
+            Leaf = Color(0xFFE4F3DC)
+            Brick = Color(0xFFFBE0DB)
+            White = Color(0xFFFFFFFF)
+            Muted = Color(0xFF6B7280)
+        }
+    }
 }
 
 @Composable
 fun KaitTheme(content: @Composable () -> Unit) {
-    val scheme = lightColorScheme(
-        primary = KaitColors.Amber,
-        onPrimary = KaitColors.Ink,
-        secondary = KaitColors.Mint,
-        onSecondary = KaitColors.Ink,
-        background = KaitColors.Paper,
-        onBackground = KaitColors.Ink,
-        surface = KaitColors.White,
-        onSurface = KaitColors.Ink,
-        error = Color(0xFFD62828)
-    )
+    val dark = isSystemInDarkTheme()
+    KaitColors.apply(dark)
+    val scheme = if (dark) {
+        darkColorScheme(
+            primary = KaitColors.Amber,
+            onPrimary = Color(0xFF101018),
+            secondary = KaitColors.Mint,
+            onSecondary = KaitColors.Ink,
+            background = KaitColors.Paper,
+            onBackground = KaitColors.Ink,
+            surface = KaitColors.White,
+            onSurface = KaitColors.Ink,
+            error = Color(0xFFFF8A80)
+        )
+    } else {
+        lightColorScheme(
+            primary = KaitColors.Amber,
+            onPrimary = Color.White,
+            secondary = KaitColors.Mint,
+            onSecondary = KaitColors.Ink,
+            background = KaitColors.Paper,
+            onBackground = KaitColors.Ink,
+            surface = KaitColors.White,
+            onSurface = KaitColors.Ink,
+            error = Color(0xFFD32F2F)
+        )
+    }
     val type = Typography(
         headlineLarge = TextStyle(
-            fontFamily = FontFamily.SansSerif, fontWeight = FontWeight.Black,
-            fontSize = 30.sp, lineHeight = 34.sp
+            fontFamily = FontFamily.SansSerif, fontWeight = FontWeight.Bold,
+            fontSize = 28.sp, lineHeight = 34.sp, letterSpacing = (-0.5).sp
         ),
         headlineMedium = TextStyle(
-            fontFamily = FontFamily.SansSerif, fontWeight = FontWeight.Black,
-            fontSize = 23.sp, lineHeight = 27.sp
+            fontFamily = FontFamily.SansSerif, fontWeight = FontWeight.Bold,
+            fontSize = 22.sp, lineHeight = 28.sp, letterSpacing = (-0.3).sp
         ),
         titleLarge = TextStyle(
-            fontFamily = FontFamily.SansSerif, fontWeight = FontWeight.ExtraBold,
-            fontSize = 19.sp
+            fontFamily = FontFamily.SansSerif, fontWeight = FontWeight.SemiBold,
+            fontSize = 18.sp, lineHeight = 24.sp
         ),
         titleMedium = TextStyle(
-            fontFamily = FontFamily.SansSerif, fontWeight = FontWeight.Bold,
-            fontSize = 16.sp
+            fontFamily = FontFamily.SansSerif, fontWeight = FontWeight.SemiBold,
+            fontSize = 15.sp, lineHeight = 20.sp
         ),
-        bodyLarge = TextStyle(fontSize = 16.sp, lineHeight = 22.sp),
+        bodyLarge = TextStyle(fontSize = 16.sp, lineHeight = 23.sp),
         bodyMedium = TextStyle(fontSize = 14.sp, lineHeight = 20.sp),
         bodySmall = TextStyle(fontSize = 12.sp, lineHeight = 16.sp),
-        labelLarge = TextStyle(fontWeight = FontWeight.Bold, fontSize = 14.sp)
+        labelLarge = TextStyle(fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
     )
     MaterialTheme(colorScheme = scheme, typography = type, content = content)
 }
 
-private val CardShape = RoundedCornerShape(14.dp)
+private val CardShape = RoundedCornerShape(20.dp)
 
-/** Kartu Neo-Brutalism: bayangan keras hitam di belakang, border 2,5 dp. */
+/** Kartu modern: permukaan lembut, sudut besar, bayangan halus. */
 @Composable
 fun NeoCard(
     modifier: Modifier = Modifier,
@@ -93,23 +150,16 @@ fun NeoCard(
     onClick: (() -> Unit)? = null,
     content: @Composable ColumnScope.() -> Unit
 ) {
-    Box(modifier = modifier) {
-        Box(
-            Modifier
-                .matchParentSize()
-                .offset(x = 5.dp, y = 5.dp)
-                .background(KaitColors.Ink, CardShape)
-        )
-        val inner = Modifier
-            .fillMaxWidth()
-            .background(background, CardShape)
-            .border(2.5.dp, KaitColors.Ink, CardShape)
-            .then(if (onClick != null) Modifier.clickable { onClick() } else Modifier)
-            .padding(14.dp)
-        Column(inner, content = content)
-    }
+    val inner = modifier
+        .fillMaxWidth()
+        .shadow(3.dp, CardShape, clip = false)
+        .background(background, CardShape)
+        .then(if (onClick != null) Modifier.clickable { onClick() } else Modifier)
+        .padding(18.dp)
+    Column(inner, content = content)
 }
 
+/** Tombol modern: aksen penuh atau permukaan lembut, tanpa border. */
 @Composable
 fun NeoButton(
     text: String,
@@ -118,68 +168,62 @@ fun NeoButton(
     enabled: Boolean = true,
     onClick: () -> Unit
 ) {
-    Box(modifier = modifier) {
-        Box(
-            Modifier
-                .matchParentSize()
-                .offset(x = 4.dp, y = 4.dp)
-                .background(KaitColors.Ink, RoundedCornerShape(10.dp))
+    val shape = RoundedCornerShape(14.dp)
+    val bg = if (enabled) background else background.copy(alpha = 0.45f)
+    Box(
+        modifier
+            .shadow(2.dp, shape, clip = false)
+            .background(bg, shape)
+            .clickable(enabled = enabled) { onClick() }
+            .padding(horizontal = 18.dp, vertical = 12.dp)
+    ) {
+        Text(
+            text,
+            style = MaterialTheme.typography.labelLarge,
+            color = if (bg.luminance() < 0.35f) Color.White else KaitColors.Ink
         )
-        Box(
-            Modifier
-                .background(
-                    if (enabled) background else background.copy(alpha = 0.45f),
-                    RoundedCornerShape(10.dp)
-                )
-                .border(2.5.dp, KaitColors.Ink, RoundedCornerShape(10.dp))
-                .clickable(enabled = enabled) { onClick() }
-                .padding(horizontal = 16.dp, vertical = 11.dp)
-        ) {
-            Text(
-                text,
-                style = MaterialTheme.typography.labelLarge,
-                color = KaitColors.Ink
-            )
-        }
     }
 }
 
-/** Chip kecil berbatas hitam untuk status. */
+/** Chip status halus. */
 @Composable
 fun NeoChip(text: String, background: Color = KaitColors.White) {
     Box(
         Modifier
             .background(background, RoundedCornerShape(50))
-            .border(1.5.dp, KaitColors.Ink, RoundedCornerShape(50))
-            .padding(horizontal = 9.dp, vertical = 3.dp)
+            .padding(horizontal = 10.dp, vertical = 4.dp)
     ) {
-        Text(text, style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.Bold)
+        Text(
+            text,
+            style = MaterialTheme.typography.bodySmall,
+            fontWeight = FontWeight.SemiBold,
+            color = KaitColors.Ink
+        )
     }
 }
 
-/** Bar kuota: rel putih berbatas hitam, isi berwarna sesuai persentase. */
+/** Bar kuota modern: rel lembut, isi berwarna sesuai persentase. */
 @Composable
 fun QuotaBar(percent: Int?, modifier: Modifier = Modifier) {
     val pct = (percent ?: 0).coerceIn(0, 100)
     val fill = when {
         percent == null -> KaitColors.Muted
-        pct >= 90 -> Color(0xFFD62828)
-        pct >= 70 -> Color(0xFFFF7B00)
-        else -> Color(0xFF2A9D5C)
+        pct >= 90 -> Color(0xFFE5484D)
+        pct >= 70 -> Color(0xFFF76B15)
+        else -> Color(0xFF30A46C)
     }
     Box(
         modifier
             .fillMaxWidth()
-            .height(14.dp)
-            .background(KaitColors.White, RoundedCornerShape(7.dp))
-            .border(2.dp, KaitColors.Ink, RoundedCornerShape(7.dp))
+            .height(8.dp)
+            .background(KaitColors.Paper, RoundedCornerShape(50))
     ) {
         if (pct > 0) {
             Box(
                 Modifier
                     .fillMaxWidth(pct / 100f)
-                    .height(14.dp)
-                    .background(fill, RoundedCornerShape(7.dp))
+                    .height(8.dp)
+                    .background(fill, RoundedCornerShape(50))
             )
         }
     }

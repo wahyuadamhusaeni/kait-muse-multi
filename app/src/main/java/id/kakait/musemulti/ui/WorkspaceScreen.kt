@@ -3,7 +3,6 @@ package id.kakait.musemulti.ui
 import android.webkit.WebView
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -44,13 +43,12 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
-import id.kakait.musemulti.data.CardColors
 import id.kakait.musemulti.web.WebPool
 
 /**
@@ -83,8 +81,7 @@ fun WorkspaceScreen(state: AppState, accountId: String) {
         Box(
             Modifier
                 .fillMaxWidth()
-                .background(Color(CardColors.argbAt(profile.colorIndex)))
-                .border(2.dp, KaitColors.Ink)
+                .background(KaitColors.White)
         ) {
             Row(
                 Modifier
@@ -116,7 +113,7 @@ fun WorkspaceScreen(state: AppState, accountId: String) {
                             Text(
                                 profile.name, maxLines = 1,
                                 style = MaterialTheme.typography.titleMedium,
-                                fontWeight = FontWeight.Black
+                                fontWeight = FontWeight.Bold
                             )
                             val quotaText = profile.quota?.weeklyUsedPercent
                                 ?.let { "Weekly $it% terpakai" }
@@ -183,15 +180,15 @@ fun WorkspaceScreen(state: AppState, accountId: String) {
                     Modifier
                         .align(Alignment.Center)
                         .padding(20.dp)
-                        .background(KaitColors.White, RoundedCornerShape(16.dp))
-                        .border(2.dp, KaitColors.Ink, RoundedCornerShape(16.dp))
+                        .shadow(6.dp, RoundedCornerShape(20.dp), clip = false)
+                        .background(KaitColors.White, RoundedCornerShape(20.dp))
                         .padding(18.dp),
                     verticalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
                     Text(
                         "Halaman bermasalah",
                         style = MaterialTheme.typography.titleLarge,
-                        fontWeight = FontWeight.Black
+                        fontWeight = FontWeight.Bold
                     )
                     Text(error, style = MaterialTheme.typography.bodyMedium)
                     Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -241,7 +238,6 @@ fun WorkspaceScreen(state: AppState, accountId: String) {
             Modifier
                 .fillMaxWidth()
                 .background(KaitColors.White)
-                .border(2.dp, KaitColors.Ink)
         ) {
             Row(
                 Modifier
@@ -327,8 +323,7 @@ private fun BottomAction(icon: ImageVector, label: String, onClick: () -> Unit) 
 private fun ToolbarChip(text: String, onClick: () -> Unit) {
     Box(
         Modifier
-            .background(KaitColors.White, RoundedCornerShape(50))
-            .border(2.dp, KaitColors.Ink, RoundedCornerShape(50))
+            .background(KaitColors.Paper, RoundedCornerShape(50))
             .clickable { onClick() }
             .padding(horizontal = 14.dp, vertical = 7.dp)
     ) {

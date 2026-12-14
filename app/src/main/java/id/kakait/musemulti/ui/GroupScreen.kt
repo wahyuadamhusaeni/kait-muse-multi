@@ -194,7 +194,7 @@ fun GroupScreen(state: AppState) {
                     Text(
                         message.accountName,
                         style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.Black,
+                        fontWeight = FontWeight.Bold,
                         modifier = Modifier.weight(1f)
                     )
                     if (message.pending) NeoChip("menunggu", KaitColors.White)

@@ -277,7 +277,7 @@ fun SettingsScreen(state: AppState) {
         val clipboard = androidx.compose.ui.platform.LocalClipboardManager.current
         AlertDialog(
             onDismissRequest = { issuedCode = null },
-            title = { Text("Kode Pemulihan PIN", fontWeight = FontWeight.Black) },
+            title = { Text("Kode Pemulihan PIN", fontWeight = FontWeight.Bold) },
             text = {
                 androidx.compose.foundation.layout.Column {
                     Text(
@@ -333,7 +333,7 @@ private fun PinDialog(onDismiss: () -> Unit, onSave: (String) -> Unit) {
     val valid = pin.length in 4..8 && pin.all { it.isDigit() } && pin == confirm
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Atur PIN", fontWeight = FontWeight.Black) },
+        title = { Text("Atur PIN", fontWeight = FontWeight.Bold) },
         text = {
             androidx.compose.foundation.layout.Column {
                 OutlinedTextField(

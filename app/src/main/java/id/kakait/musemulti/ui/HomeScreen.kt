@@ -71,8 +71,7 @@ fun Avatar(profile: AccountProfile, size: Int = 52) {
         Modifier
             .size(size.dp)
             .clip(CircleShape)
-            .background(Color(CardColors.argbAt(profile.colorIndex)))
-            .border(2.5.dp, KaitColors.Ink, CircleShape),
+            .background(Color(CardColors.argbAt(profile.colorIndex))),
         contentAlignment = Alignment.Center
     ) {
         if (bitmap != null) {
@@ -83,7 +82,8 @@ fun Avatar(profile: AccountProfile, size: Int = 52) {
         } else {
             Text(
                 profile.name.trim().take(1).uppercase().ifBlank { "K" },
-                style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Black
+                style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold,
+                color = Color.White
             )
         }
     }
@@ -148,8 +148,7 @@ fun HomeScreen(state: AppState) {
                                         Modifier
                                             .align(Alignment.TopEnd)
                                             .size(20.dp)
-                                            .background(Color(0xFFD62828), CircleShape)
-                                            .border(1.5.dp, KaitColors.Ink, CircleShape),
+                                            .background(Color(0xFFE5484D), CircleShape),
                                         contentAlignment = Alignment.Center
                                     ) {
                                         Text(
@@ -396,7 +395,7 @@ fun ProfileEditDialog(
     var color by remember { mutableIntStateOf(initialColor) }
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text(title, fontWeight = FontWeight.Black) },
+        title = { Text(title, fontWeight = FontWeight.Bold) },
         text = {
             Column {
                 OutlinedTextField(
@@ -414,8 +413,8 @@ fun ProfileEditDialog(
                                 .size(34.dp)
                                 .background(Color(argb), CircleShape)
                                 .border(
-                                    if (index == color) 3.5.dp else 1.5.dp,
-                                    KaitColors.Ink, CircleShape
+                                    if (index == color) 3.dp else 0.dp,
+                                    KaitColors.Amber, CircleShape
                                 )
                                 .clickable { color = index }
                         )
@@ -444,7 +443,7 @@ fun ConfirmDialog(
 ) {
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text(title, fontWeight = FontWeight.Black) },
+        title = { Text(title, fontWeight = FontWeight.Bold) },
         text = { Text(text) },
         confirmButton = {
             TextButton(onClick = onConfirm) { Text(confirmText) }
