@@ -251,8 +251,7 @@ fun SettingsScreen(state: AppState) {
                 Text(
                     "Kait Muse Multi ${BuildConfig.VERSION_NAME} oleh Wahyu Adam Husaeni. " +
                         "Container multi-akun muse.ai dengan isolasi sesi per profil. " +
-                        "Terinspirasi dari muse-multi karya gustitriprayoga dan peraja, " +
-                        "kode ditulis sendiri. Lisensi MIT.",
+                        "Lisensi MIT.",
                     style = MaterialTheme.typography.bodyMedium
                 )
             }

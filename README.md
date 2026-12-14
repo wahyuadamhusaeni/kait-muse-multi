@@ -3,10 +3,18 @@
 Container Android multi-akun untuk muse.ai dengan isolasi sesi penuh per
 profil, gaya modern yang bersih, dan pemantauan kuota tiap akun.
 
-Dibuat oleh Wahyu Adam Husaeni. Terinspirasi dari
-[muse-multi karya gustitriprayoga](https://github.com/gustitriprayoga/muse-multi)
-dan [muse-multi karya peraja](https://github.com/peraja/muse-multi), kode
-aplikasi ini ditulis sendiri dari nol.
+Dibuat oleh Wahyu Adam Husaeni.
+
+## Perubahan v0.1.2
+
+- Gaya modern yang bersih: permukaan lembut, sudut membulat besar,
+  bayangan halus, aksen indigo, mode gelap mengikuti sistem.
+- Header diberi jarak aman status bar di semua layar.
+- Navigasi workspace didesain ulang: bar atas ringkas dan bar bawah
+  berisi Chats, Search, Beranda, Muat Ulang, Settings, dan Lainnya.
+- Update in app: cek pembaruan otomatis saat aplikasi dibuka, dialog
+  versi baru dengan catatan rilis, unduh APK dengan progress dan
+  validasi ukuran, izin install dicek sebelum unduh.
 
 ## Perubahan v0.1.1
 
