@@ -10,6 +10,7 @@ import android.os.Bundle
 import android.webkit.ValueCallback
 import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.enableEdgeToEdge
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.biometric.BiometricManager
@@ -23,6 +24,8 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
@@ -31,6 +34,7 @@ import androidx.compose.material.icons.filled.Group
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.Monitor
 import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
@@ -64,7 +68,10 @@ import id.kakait.musemulti.ui.NeoButton
 import id.kakait.musemulti.ui.NeoCard
 import id.kakait.musemulti.ui.SettingsScreen
 import id.kakait.musemulti.ui.WorkspaceScreen
+import id.kakait.musemulti.update.GitHubUpdate
+import id.kakait.musemulti.update.ReleaseInfo
 import id.kakait.musemulti.web.Notifier
+import kotlinx.coroutines.launch
 
 class KaitApp : Application() {
     override fun onCreate() {
@@ -93,6 +100,7 @@ class MainActivity : FragmentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        enableEdgeToEdge()
         state = AppState(this)
         state.pool.fileChooser = { acceptTypes, _, callback ->
             pendingFileCallback?.onReceiveValue(null)
@@ -175,6 +183,9 @@ private fun RootScreen(
     val context = LocalContext.current
     var unlocked by remember { mutableStateOf(!state.settings.hasPin) }
     var tab by remember { mutableStateOf(Tab.AKUN) }
+    var updateRelease by remember { mutableStateOf<ReleaseInfo?>(null) }
+    var updateProgress by remember { mutableStateOf<Int?>(null) }
+    val scope = androidx.compose.runtime.rememberCoroutineScope()
 
     val notificationPermission = rememberLauncherForActivityResult(
         ActivityResultContracts.RequestPermission()
@@ -200,6 +211,56 @@ private fun RootScreen(
         if (unlocked && deepLinkAccount != null) {
             state.openAccount(deepLinkAccount)
         }
+    }
+
+    // Cek pembaruan diam-diam sekali saat aplikasi dibuka dan sudah
+    // terbuka kuncinya. Hanya tampil bila ada versi baru, kegagalan
+    // jaringan tidak mengganggu.
+    LaunchedEffect(unlocked) {
+        if (unlocked) {
+            GitHubUpdate.checkLatest(BuildConfig.VERSION_NAME)
+                .onSuccess { release -> if (release != null) updateRelease = release }
+        }
+    }
+
+    updateRelease?.let { release ->
+        AlertDialog(
+            onDismissRequest = { if (updateProgress == null) updateRelease = null },
+            title = { Text("Ada versi baru ${release.tag}") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(
+                        release.notes.ifBlank { release.name }.take(800),
+                        style = MaterialTheme.typography.bodyMedium
+                    )
+                    updateProgress?.let { pct ->
+                        Text("Mengunduh $pct%", fontWeight = FontWeight.Bold)
+                    }
+                }
+            },
+            confirmButton = {
+                NeoButton(
+                    if (updateProgress == null) "Unduh dan Pasang" else "Mengunduh...",
+                    background = KaitColors.Amber,
+                    enabled = updateProgress == null
+                ) {
+                    scope.launch {
+                        updateProgress = 0
+                        GitHubUpdate.downloadAndInstall(context, release) { pct ->
+                            updateProgress = pct
+                        }.onFailure {
+                            state.toast = "Unduhan gagal: ${it.message}"
+                        }
+                        updateProgress = null
+                    }
+                }
+            },
+            dismissButton = {
+                NeoButton("Nanti Saja", background = KaitColors.White) {
+                    updateRelease = null
+                }
+            }
+        )
     }
 
     if (!unlocked) {
@@ -282,6 +343,8 @@ private fun LockScreen(
         Modifier
             .fillMaxSize()
             .background(KaitColors.Paper)
+            .statusBarsPadding()
+            .navigationBarsPadding()
             .padding(20.dp),
         verticalArrangement = Arrangement.Center
     ) {

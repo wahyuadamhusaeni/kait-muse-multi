@@ -104,7 +104,7 @@ fun HomeScreen(state: AppState) {
         verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
         item {
-            Spacer(Modifier.height(14.dp))
+            Spacer(Modifier.height(28.dp))
             Text("Kait Muse Multi", style = MaterialTheme.typography.headlineLarge)
             Text(
                 "${state.profiles.size} akun, sesi terisolasi per profil.",

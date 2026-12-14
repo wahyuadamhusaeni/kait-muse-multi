@@ -5,7 +5,6 @@ import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -13,18 +12,28 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.automirrored.filled.Chat
 import androidx.compose.material.icons.filled.ArrowDropDown
 import androidx.compose.material.icons.filled.Home
+import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.Refresh
+import androidx.compose.material.icons.filled.Search
+import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material.icons.filled.Sync
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -36,14 +45,19 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
 import id.kakait.musemulti.data.CardColors
 import id.kakait.musemulti.web.WebPool
 
 /**
- * Ruang kerja satu akun: toolbar atas plus WebView profil.
+ * Ruang kerja satu akun.
+ * Bar atas ringkas: kembali, nama akun sekaligus ganti akun, sinkron kuota.
+ * Bar bawah untuk aksi utama supaya enak dijangkau satu tangan:
+ * Chats, Search, Beranda Muse, Muat Ulang, Settings, menu lain-lain.
  * Tombol Chats, Search, Settings memicu elemen web muse.ai.
  */
 @Composable
@@ -55,6 +69,7 @@ fun WorkspaceScreen(state: AppState, accountId: String) {
     }
     LaunchedEffect(accountId) { state.pool.setActive(accountId, true) }
     var switcherOpen by remember { mutableStateOf(false) }
+    var overflowOpen by remember { mutableStateOf(false) }
 
     BackHandler {
         val webView = state.pool.peek(accountId)
@@ -63,91 +78,91 @@ fun WorkspaceScreen(state: AppState, accountId: String) {
     }
 
     Column(Modifier.fillMaxSize().background(KaitColors.Paper)) {
-        Row(
+        // Bar atas. Warna kartu akun mengisi sampai ke status bar,
+        // isi bar diberi statusBarsPadding supaya tidak mepet ke atas.
+        Box(
             Modifier
                 .fillMaxWidth()
                 .background(Color(CardColors.argbAt(profile.colorIndex)))
                 .border(2.dp, KaitColors.Ink)
-                .padding(horizontal = 6.dp, vertical = 4.dp),
-            verticalAlignment = Alignment.CenterVertically
         ) {
-            IconButton(onClick = { state.closeWorkspace() }) {
-                Icon(Icons.Filled.Home, contentDescription = "Beranda")
-            }
-            Box(Modifier.weight(1f)) {
-                Row(
-                    Modifier.clickable { switcherOpen = true }.padding(6.dp),
-                    verticalAlignment = Alignment.CenterVertically
+            Row(
+                Modifier
+                    .fillMaxWidth()
+                    .statusBarsPadding()
+                    .padding(horizontal = 4.dp, vertical = 6.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                IconButton(
+                    onClick = { state.closeWorkspace() },
+                    modifier = Modifier.size(48.dp)
                 ) {
-                    Avatar(profile, 34)
-                    Spacer(Modifier.width(8.dp))
-                    Column {
-                        Text(
-                            profile.name, maxLines = 1,
-                            style = MaterialTheme.typography.titleMedium,
-                            fontWeight = FontWeight.Black
+                    Icon(
+                        Icons.AutoMirrored.Filled.ArrowBack,
+                        contentDescription = "Kembali ke daftar akun"
+                    )
+                }
+                Box(Modifier.weight(1f)) {
+                    Row(
+                        Modifier
+                            .clickable { switcherOpen = true }
+                            .heightIn(min = 48.dp)
+                            .padding(horizontal = 6.dp, vertical = 4.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Avatar(profile, 38)
+                        Spacer(Modifier.width(10.dp))
+                        Column(Modifier.weight(1f, fill = false)) {
+                            Text(
+                                profile.name, maxLines = 1,
+                                style = MaterialTheme.typography.titleMedium,
+                                fontWeight = FontWeight.Black
+                            )
+                            val quotaText = profile.quota?.weeklyUsedPercent
+                                ?.let { "Weekly $it% terpakai" }
+                            if (quotaText != null) {
+                                Text(
+                                    quotaText,
+                                    style = MaterialTheme.typography.bodySmall
+                                )
+                            }
+                        }
+                        Icon(
+                            Icons.Filled.ArrowDropDown,
+                            contentDescription = "Ganti akun"
                         )
-                        val quotaText = profile.quota?.weeklyUsedPercent
-                            ?.let { "Weekly $it% terpakai" }
-                        if (quotaText != null) {
-                            Text(quotaText, style = MaterialTheme.typography.bodySmall)
+                    }
+                    DropdownMenu(
+                        expanded = switcherOpen,
+                        onDismissRequest = { switcherOpen = false }
+                    ) {
+                        state.profiles.forEach { other ->
+                            DropdownMenuItem(
+                                text = {
+                                    Text(
+                                        other.name +
+                                            (other.quota?.weeklyUsedPercent
+                                                ?.let { "  (weekly $it%)" } ?: "")
+                                    )
+                                },
+                                onClick = {
+                                    switcherOpen = false
+                                    state.openAccount(other.id)
+                                }
+                            )
                         }
                     }
-                    Icon(Icons.Filled.ArrowDropDown, contentDescription = "Ganti akun")
                 }
-                DropdownMenu(
-                    expanded = switcherOpen,
-                    onDismissRequest = { switcherOpen = false }
+                IconButton(
+                    onClick = { state.syncQuota(accountId) },
+                    modifier = Modifier.size(48.dp)
                 ) {
-                    state.profiles.forEach { other ->
-                        DropdownMenuItem(
-                            text = {
-                                Text(
-                                    other.name +
-                                        (other.quota?.weeklyUsedPercent
-                                            ?.let { "  (weekly $it%)" } ?: "")
-                                )
-                            },
-                            onClick = {
-                                switcherOpen = false
-                                state.openAccount(other.id)
-                            }
-                        )
-                    }
+                    Icon(Icons.Filled.Sync, contentDescription = "Sinkron kuota")
                 }
             }
-            IconButton(onClick = { state.syncQuota(accountId) }) {
-                Icon(Icons.Filled.Refresh, contentDescription = "Sinkron kuota")
-            }
         }
 
-        Row(
-            Modifier
-                .fillMaxWidth()
-                .horizontalScroll(rememberScrollState())
-                .padding(horizontal = 10.dp, vertical = 8.dp),
-            horizontalArrangement = Arrangement.spacedBy(8.dp)
-        ) {
-            ToolbarChip("Muat Ulang") { state.pool.peek(accountId)?.reload() }
-            ToolbarChip("Chats") {
-                state.pool.triggerWebAction(accountId, "hatch-chat-switcher-trigger")
-            }
-            ToolbarChip("Search") {
-                state.pool.triggerWebAction(accountId, "hatch-nav-search")
-            }
-            ToolbarChip("Settings") {
-                state.pool.triggerWebAction(accountId, "hatch-dock-more")
-            }
-            ToolbarChip("Beranda Muse") {
-                state.pool.peek(accountId)?.loadUrl(WebPool.HOME_URL)
-            }
-            ToolbarChip("Bebaskan RAM") {
-                state.freeRam(accountId)
-                state.closeWorkspace()
-            }
-        }
-
-        Box(Modifier.fillMaxSize()) {
+        Box(Modifier.fillMaxWidth().weight(1f)) {
             AndroidView(
                 factory = { ctx -> state.pool.obtain(profile, ctx) },
                 update = { webView: WebView ->
@@ -211,7 +226,7 @@ fun WorkspaceScreen(state: AppState, accountId: String) {
                         style = MaterialTheme.typography.labelLarge,
                         fontWeight = FontWeight.Bold
                     )
-                    androidx.compose.material3.LinearProgressIndicator(
+                    LinearProgressIndicator(
                         progress = { progress / 100f },
                         modifier = Modifier.fillMaxWidth().padding(top = 6.dp),
                         color = KaitColors.Ink,
@@ -220,6 +235,91 @@ fun WorkspaceScreen(state: AppState, accountId: String) {
                 }
             }
         }
+
+        // Bar bawah aksi utama, aman dari gesture bar.
+        Box(
+            Modifier
+                .fillMaxWidth()
+                .background(KaitColors.White)
+                .border(2.dp, KaitColors.Ink)
+        ) {
+            Row(
+                Modifier
+                    .fillMaxWidth()
+                    .navigationBarsPadding()
+                    .padding(horizontal = 4.dp, vertical = 4.dp),
+                horizontalArrangement = Arrangement.SpaceEvenly,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                BottomAction(Icons.AutoMirrored.Filled.Chat, "Chats") {
+                    state.pool.triggerWebAction(accountId, "hatch-chat-switcher-trigger")
+                }
+                BottomAction(Icons.Filled.Search, "Search") {
+                    state.pool.triggerWebAction(accountId, "hatch-nav-search")
+                }
+                BottomAction(Icons.Filled.Home, "Beranda") {
+                    state.pool.peek(accountId)?.loadUrl(WebPool.HOME_URL)
+                }
+                BottomAction(Icons.Filled.Refresh, "Muat Ulang") {
+                    state.pool.peek(accountId)?.reload()
+                }
+                BottomAction(Icons.Filled.Settings, "Settings") {
+                    state.pool.triggerWebAction(accountId, "hatch-dock-more")
+                }
+                Box {
+                    BottomAction(Icons.Filled.MoreVert, "Lainnya") {
+                        overflowOpen = true
+                    }
+                    DropdownMenu(
+                        expanded = overflowOpen,
+                        onDismissRequest = { overflowOpen = false }
+                    ) {
+                        DropdownMenuItem(
+                            text = { Text("Sinkron kuota") },
+                            onClick = {
+                                overflowOpen = false
+                                state.syncQuota(accountId)
+                            }
+                        )
+                        DropdownMenuItem(
+                            text = { Text("Bebaskan RAM akun ini") },
+                            onClick = {
+                                overflowOpen = false
+                                state.freeRam(accountId)
+                                state.closeWorkspace()
+                            }
+                        )
+                        DropdownMenuItem(
+                            text = { Text("Kembali ke daftar akun") },
+                            onClick = {
+                                overflowOpen = false
+                                state.closeWorkspace()
+                            }
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun BottomAction(icon: ImageVector, label: String, onClick: () -> Unit) {
+    Column(
+        Modifier
+            .clickable { onClick() }
+            .heightIn(min = 56.dp)
+            .padding(horizontal = 8.dp, vertical = 6.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.Center
+    ) {
+        Icon(icon, contentDescription = label, modifier = Modifier.size(24.dp))
+        Text(
+            label,
+            fontSize = 11.sp,
+            fontWeight = FontWeight.Bold,
+            maxLines = 1
+        )
     }
 }
 

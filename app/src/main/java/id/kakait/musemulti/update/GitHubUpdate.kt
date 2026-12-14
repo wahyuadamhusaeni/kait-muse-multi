@@ -15,6 +15,7 @@ data class ReleaseInfo(
     val name: String,
     val notes: String,
     val apkUrl: String?,
+    val apkSize: Long = 0,
     val htmlUrl: String
 )
 
@@ -50,11 +51,13 @@ object GitHubUpdate {
                 val tag = json.optString("tag_name")
                 val assets = json.optJSONArray("assets")
                 var apkUrl: String? = null
+                var apkSize = 0L
                 if (assets != null) {
                     for (i in 0 until assets.length()) {
                         val asset = assets.getJSONObject(i)
                         if (asset.optString("name").endsWith(".apk", ignoreCase = true)) {
                             apkUrl = asset.optString("browser_download_url")
+                            apkSize = asset.optLong("size")
                             break
                         }
                     }
@@ -64,6 +67,7 @@ object GitHubUpdate {
                     name = json.optString("name").ifBlank { tag },
                     notes = json.optString("body"),
                     apkUrl = apkUrl,
+                    apkSize = apkSize,
                     htmlUrl = json.optString("html_url")
                 )
                 if (isNewer(tag, currentVersion)) info else null
@@ -93,6 +97,21 @@ object GitHubUpdate {
         runCatching {
             val url = release.apkUrl
                 ?: throw IllegalStateException("Release tidak punya file APK")
+            // Izin install dicek sebelum unduh supaya tidak membuang
+            // kuota untuk file yang belum bisa dipasang.
+            if (android.os.Build.VERSION.SDK_INT >= 26 &&
+                !context.packageManager.canRequestPackageInstalls()
+            ) {
+                val settingsIntent = Intent(
+                    android.provider.Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
+                    android.net.Uri.parse("package:" + context.packageName)
+                ).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                context.startActivity(settingsIntent)
+                throw IllegalStateException(
+                    "Izinkan pemasangan aplikasi dari Kait Muse Multi, " +
+                        "lalu ketuk Unduh dan Pasang lagi."
+                )
+            }
             val dir = File(context.cacheDir, "updates").apply { mkdirs() }
             val target = File(dir, "kait-muse-multi-${release.tag}.apk")
             val conn = (URL(url).openConnection() as HttpURLConnection).apply {
@@ -119,6 +138,11 @@ object GitHubUpdate {
                         }
                     }
                 }
+            }
+            if (release.apkSize > 0 && target.length() != release.apkSize) {
+                throw IllegalStateException(
+                    "Ukuran unduhan tidak cocok dengan release, coba lagi."
+                )
             }
             if (target.length() < 100_000) {
                 throw IllegalStateException(

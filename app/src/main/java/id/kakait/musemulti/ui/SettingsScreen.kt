@@ -84,7 +84,7 @@ fun SettingsScreen(state: AppState) {
         verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
         item {
-            Spacer(Modifier.height(14.dp))
+            Spacer(Modifier.height(28.dp))
             Text("Setelan", style = MaterialTheme.typography.headlineLarge)
             Spacer(Modifier.height(12.dp))
 
