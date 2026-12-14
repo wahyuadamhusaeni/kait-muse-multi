@@ -141,7 +141,7 @@ class WebPool(
             ViewGroup.LayoutParams.MATCH_PARENT,
             ViewGroup.LayoutParams.MATCH_PARENT
         )
-        webView.setBackgroundColor(0xFFF6EFE3.toInt())
+        webView.setBackgroundColor(android.graphics.Color.TRANSPARENT)
         webView.overScrollMode = View.OVER_SCROLL_IF_CONTENT_SCROLLS
 
         // Profil diisolasi sebelum menyentuh settings atau navigasi.

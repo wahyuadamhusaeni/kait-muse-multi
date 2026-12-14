@@ -115,7 +115,7 @@ fun HomeScreen(state: AppState) {
                 value = query, onValueChange = { query = it },
                 modifier = Modifier.fillMaxWidth(),
                 placeholder = { Text("Cari akun") },
-                leadingIcon = { Icon(Icons.Filled.Search, contentDescription = "Cari") },
+                leadingIcon = { Icon(Icons.Filled.Search, contentDescription = "Cari", tint = KaitColors.Muted) },
                 singleLine = true,
                 shape = RoundedCornerShape(12.dp)
             )
@@ -243,7 +243,7 @@ private fun AccountCard(state: AppState, profile: AccountProfile) {
             }
             Box {
                 IconButton(onClick = { menuOpen = true }) {
-                    Icon(Icons.Filled.MoreVert, contentDescription = "Menu akun")
+                    Icon(Icons.Filled.MoreVert, contentDescription = "Menu akun", tint = KaitColors.Ink)
                 }
                 DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
                     DropdownMenuItem(text = { Text("Buka akun") }, onClick = {

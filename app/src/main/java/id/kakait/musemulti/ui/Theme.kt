@@ -12,16 +12,23 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.Typography
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
+import android.app.Activity
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalView
+import androidx.core.view.WindowCompat
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
@@ -137,7 +144,23 @@ fun KaitTheme(content: @Composable () -> Unit) {
         bodySmall = TextStyle(fontSize = 12.sp, lineHeight = 16.sp),
         labelLarge = TextStyle(fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
     )
-    MaterialTheme(colorScheme = scheme, typography = type, content = content)
+    // Ikon status bar dan gesture bar mengikuti tema: terang di mode
+    // gelap, gelap di mode terang.
+    val view = LocalView.current
+    val context = LocalContext.current
+    SideEffect {
+        val window = (context as? Activity)?.window ?: return@SideEffect
+        val controller = WindowCompat.getInsetsController(window, view)
+        controller.isAppearanceLightStatusBars = !dark
+        controller.isAppearanceLightNavigationBars = !dark
+    }
+    MaterialTheme(colorScheme = scheme, typography = type) {
+        // Tanpa ini LocalContentColor bawaan hitam, ikon dan teks tanpa
+        // warna eksplisit jadi hitam di atas latar gelap.
+        CompositionLocalProvider(LocalContentColor provides KaitColors.Ink) {
+            content()
+        }
+    }
 }
 
 private val CardShape = RoundedCornerShape(20.dp)

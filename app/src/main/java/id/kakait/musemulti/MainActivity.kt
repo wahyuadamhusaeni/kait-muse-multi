@@ -39,6 +39,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
+import androidx.compose.material3.NavigationBarItemDefaults
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
@@ -286,25 +287,53 @@ private fun RootScreen(
                     selected = tab == Tab.AKUN,
                     onClick = { tab = Tab.AKUN },
                     icon = { Icon(Icons.Filled.Home, contentDescription = "Akun") },
-                    label = { Text("Akun") }
+                    label = { Text("Akun") },
+                    colors = NavigationBarItemDefaults.colors(
+                        selectedIconColor = KaitColors.Amber,
+                        selectedTextColor = KaitColors.Amber,
+                        unselectedIconColor = KaitColors.Muted,
+                        unselectedTextColor = KaitColors.Muted,
+                        indicatorColor = KaitColors.Lilac
+                    )
                 )
                 NavigationBarItem(
                     selected = tab == Tab.GRUP,
                     onClick = { tab = Tab.GRUP },
                     icon = { Icon(Icons.Filled.Group, contentDescription = "Grup") },
-                    label = { Text("Grup") }
+                    label = { Text("Grup") },
+                    colors = NavigationBarItemDefaults.colors(
+                        selectedIconColor = KaitColors.Amber,
+                        selectedTextColor = KaitColors.Amber,
+                        unselectedIconColor = KaitColors.Muted,
+                        unselectedTextColor = KaitColors.Muted,
+                        indicatorColor = KaitColors.Lilac
+                    )
                 )
                 NavigationBarItem(
                     selected = tab == Tab.MONITOR,
                     onClick = { tab = Tab.MONITOR },
                     icon = { Icon(Icons.Filled.Monitor, contentDescription = "Monitor") },
-                    label = { Text("Monitor") }
+                    label = { Text("Monitor") },
+                    colors = NavigationBarItemDefaults.colors(
+                        selectedIconColor = KaitColors.Amber,
+                        selectedTextColor = KaitColors.Amber,
+                        unselectedIconColor = KaitColors.Muted,
+                        unselectedTextColor = KaitColors.Muted,
+                        indicatorColor = KaitColors.Lilac
+                    )
                 )
                 NavigationBarItem(
                     selected = tab == Tab.SETELAN,
                     onClick = { tab = Tab.SETELAN },
                     icon = { Icon(Icons.Filled.Settings, contentDescription = "Setelan") },
-                    label = { Text("Setelan") }
+                    label = { Text("Setelan") },
+                    colors = NavigationBarItemDefaults.colors(
+                        selectedIconColor = KaitColors.Amber,
+                        selectedTextColor = KaitColors.Amber,
+                        unselectedIconColor = KaitColors.Muted,
+                        unselectedTextColor = KaitColors.Muted,
+                        indicatorColor = KaitColors.Lilac
+                    )
                 )
             }
         }

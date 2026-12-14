@@ -96,7 +96,8 @@ fun WorkspaceScreen(state: AppState, accountId: String) {
                 ) {
                     Icon(
                         Icons.AutoMirrored.Filled.ArrowBack,
-                        contentDescription = "Kembali ke daftar akun"
+                        contentDescription = "Kembali ke daftar akun",
+                        tint = KaitColors.Ink
                     )
                 }
                 Box(Modifier.weight(1f)) {
@@ -113,20 +114,22 @@ fun WorkspaceScreen(state: AppState, accountId: String) {
                             Text(
                                 profile.name, maxLines = 1,
                                 style = MaterialTheme.typography.titleMedium,
-                                fontWeight = FontWeight.Bold
+                                fontWeight = FontWeight.Bold, color = KaitColors.Ink
                             )
                             val quotaText = profile.quota?.weeklyUsedPercent
                                 ?.let { "Weekly $it% terpakai" }
                             if (quotaText != null) {
                                 Text(
                                     quotaText,
-                                    style = MaterialTheme.typography.bodySmall
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = KaitColors.Muted
                                 )
                             }
                         }
                         Icon(
                             Icons.Filled.ArrowDropDown,
-                            contentDescription = "Ganti akun"
+                            contentDescription = "Ganti akun",
+                            tint = KaitColors.Ink
                         )
                     }
                     DropdownMenu(
@@ -154,7 +157,7 @@ fun WorkspaceScreen(state: AppState, accountId: String) {
                     onClick = { state.syncQuota(accountId) },
                     modifier = Modifier.size(48.dp)
                 ) {
-                    Icon(Icons.Filled.Sync, contentDescription = "Sinkron kuota")
+                    Icon(Icons.Filled.Sync, contentDescription = "Sinkron kuota", tint = KaitColors.Ink)
                 }
             }
         }
@@ -309,11 +312,12 @@ private fun BottomAction(icon: ImageVector, label: String, onClick: () -> Unit) 
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center
     ) {
-        Icon(icon, contentDescription = label, modifier = Modifier.size(24.dp))
+        Icon(icon, contentDescription = label, tint = KaitColors.Ink, modifier = Modifier.size(24.dp))
         Text(
             label,
             fontSize = 11.sp,
             fontWeight = FontWeight.Bold,
+            color = KaitColors.Ink,
             maxLines = 1
         )
     }
