@@ -3,6 +3,7 @@ package id.kakait.musemulti
 import id.kakait.musemulti.data.AccountProfile
 import id.kakait.musemulti.data.ProfileTransfer
 import id.kakait.musemulti.data.QuotaInfo
+import id.kakait.musemulti.data.RecoveryCode
 import id.kakait.musemulti.update.GitHubUpdate
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -48,7 +49,30 @@ class CoreLogicTest {
     }
 
     @Test
+    fun museUrlValidation() {
+        assertTrue(AccountProfile.isMuseUrl("https://muse.ai"))
+        assertTrue(AccountProfile.isMuseUrl("https://app.muse.ai/chat/1"))
+        assertFalse(AccountProfile.isMuseUrl("https://muse.ai.evil.com"))
+        assertFalse(AccountProfile.isMuseUrl("https://evil-muse.ai"))
+        assertFalse(AccountProfile.isMuseUrl("http://muse.ai"))
+        assertFalse(AccountProfile.isMuseUrl(""))
+    }
+
+    @Test
+    fun recoveryCodeFormatAndNormalize() {
+        val code = RecoveryCode.generate()
+        assertEquals(14, code.length)
+        assertEquals(2, code.count { it == '-' })
+        assertEquals(
+            RecoveryCode.normalize(code),
+            RecoveryCode.normalize(code.lowercase().replace("-", " "))
+        )
+        assertEquals("ABCD-EFGH-JKMN", RecoveryCode.format("abcdefghjkmn"))
+    }
+
+    @Test
     fun versionComparison() {
+        assertTrue(GitHubUpdate.isNewer("v0.1.1", "0.1.0"))
         assertTrue(GitHubUpdate.isNewer("v0.2.0", "0.1.0"))
         assertTrue(GitHubUpdate.isNewer("v1.0.0", "0.9.9"))
         assertFalse(GitHubUpdate.isNewer("v0.1.0", "0.1.0"))

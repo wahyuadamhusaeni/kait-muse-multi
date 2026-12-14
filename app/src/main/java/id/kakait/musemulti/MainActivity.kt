@@ -94,10 +94,14 @@ class MainActivity : FragmentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         state = AppState(this)
-        state.pool.fileChooser = { acceptTypes, callback ->
+        state.pool.fileChooser = { acceptTypes, _, callback ->
             pendingFileCallback?.onReceiveValue(null)
             pendingFileCallback = callback
-            val mime = acceptTypes.firstOrNull { it.contains("/") } ?: "*/*"
+            // acceptTypes bisa berisi ekstensi seperti ".pdf", itu bukan
+            // MIME dan membuat pemilih file gagal dibuka.
+            val mime = acceptTypes.firstOrNull {
+                it.contains("/") && !it.startsWith(".")
+            } ?: "*/*"
             runCatching { filePicker.launch(mime) }
                 .onFailure {
                     pendingFileCallback = null
@@ -116,6 +120,11 @@ class MainActivity : FragmentActivity() {
                 )
             }
         }
+    }
+
+    override fun onPause() {
+        if (::state.isInitialized) state.pool.flushCookies()
+        super.onPause()
     }
 
     override fun onNewIntent(intent: Intent) {
@@ -200,7 +209,9 @@ private fun RootScreen(
 
     val openId = state.openAccountId
     if (openId != null) {
-        key(openId) {
+        // workspaceEpoch naik saat renderer WebView mati, workspace
+        // dibuat ulang dengan WebView baru.
+        key(openId, state.workspaceEpoch) {
             WorkspaceScreen(state, openId)
         }
         return
@@ -256,6 +267,10 @@ private fun LockScreen(
 ) {
     var pin by remember { mutableStateOf("") }
     var error by remember { mutableStateOf("") }
+    var showRecovery by remember { mutableStateOf(false) }
+    var recoveryCode by remember { mutableStateOf("") }
+    var newPin by remember { mutableStateOf("") }
+    var issuedCode by remember { mutableStateOf<String?>(null) }
 
     LaunchedEffect(Unit) {
         if (state.settings.biometricEnabled) {
@@ -304,6 +319,72 @@ private fun LockScreen(
                     NeoButton("Biometrik", background = KaitColors.Mint) {
                         onBiometricRequest { success -> if (success) onUnlocked() }
                     }
+                }
+            }
+            if (state.settings.hasRecoveryCode && issuedCode == null) {
+                Spacer(Modifier.height(12.dp))
+                NeoButton(
+                    if (showRecovery) "Tutup Pemulihan" else "Lupa PIN?",
+                    background = KaitColors.Pink
+                ) { showRecovery = !showRecovery }
+            }
+            if (showRecovery && issuedCode == null) {
+                Spacer(Modifier.height(12.dp))
+                Text(
+                    "Masukkan kode pemulihan yang kamu simpan saat PIN dibuat, " +
+                        "lalu PIN baru. Sesi akun tidak dihapus.",
+                    style = MaterialTheme.typography.bodyMedium
+                )
+                Spacer(Modifier.height(8.dp))
+                OutlinedTextField(
+                    value = recoveryCode,
+                    onValueChange = { recoveryCode = it.uppercase().take(20) },
+                    label = { Text("Kode pemulihan") },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(12.dp)
+                )
+                Spacer(Modifier.height(8.dp))
+                OutlinedTextField(
+                    value = newPin,
+                    onValueChange = { newPin = it.filter { c -> c.isDigit() }.take(8) },
+                    label = { Text("PIN baru, 4 sampai 8 digit") },
+                    visualTransformation = PasswordVisualTransformation(),
+                    keyboardOptions = KeyboardOptions(
+                        keyboardType = KeyboardType.NumberPassword
+                    ),
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(12.dp)
+                )
+                Spacer(Modifier.height(10.dp))
+                NeoButton(
+                    "Reset PIN",
+                    background = KaitColors.Mint,
+                    enabled = recoveryCode.isNotBlank() && newPin.length in 4..8
+                ) {
+                    val fresh = state.settings.resetPinWithRecovery(recoveryCode, newPin)
+                    if (fresh == null) {
+                        error = "Kode pemulihan salah."
+                    } else {
+                        error = ""
+                        issuedCode = fresh
+                    }
+                }
+            }
+            issuedCode?.let { fresh ->
+                Spacer(Modifier.height(12.dp))
+                Text(
+                    "PIN berhasil direset. Ini kode pemulihan BARU, simpan baik-baik, " +
+                        "kode lama sudah hangus:",
+                    style = MaterialTheme.typography.bodyMedium,
+                    fontWeight = FontWeight.Bold
+                )
+                Spacer(Modifier.height(6.dp))
+                Text(fresh, style = MaterialTheme.typography.headlineSmall)
+                Spacer(Modifier.height(10.dp))
+                NeoButton("Sudah Disimpan, Buka", background = KaitColors.White) {
+                    onUnlocked()
                 }
             }
         }

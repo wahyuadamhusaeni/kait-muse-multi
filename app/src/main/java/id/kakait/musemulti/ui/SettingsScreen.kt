@@ -48,6 +48,8 @@ fun SettingsScreen(state: AppState) {
     var biometricOn by remember { mutableStateOf(state.settings.biometricEnabled) }
     var notificationsOn by remember { mutableStateOf(state.settings.notificationsEnabled) }
     var hasPin by remember { mutableStateOf(state.settings.hasPin) }
+    var hasRecovery by remember { mutableStateOf(state.settings.hasRecoveryCode) }
+    var issuedCode by remember { mutableStateOf<String?>(null) }
 
     val exportLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.CreateDocument("application/json")
@@ -106,8 +108,31 @@ fun SettingsScreen(state: AppState) {
                             state.settings.biometricEnabled = false
                             biometricOn = false
                             hasPin = false
+                            hasRecovery = false
                             state.toast = "Kunci PIN dimatikan."
                         }
+                    }
+                }
+                if (hasPin) {
+                    Spacer(Modifier.height(10.dp))
+                    Text(
+                        if (hasRecovery) {
+                            "Kode pemulihan aktif. Kalau PIN lupa, pakai kode itu " +
+                                "di layar kunci untuk reset PIN tanpa menghapus sesi."
+                        } else {
+                            "PIN lama belum punya kode pemulihan. Buat sekarang " +
+                                "supaya tidak terkunci kalau PIN lupa."
+                        },
+                        style = MaterialTheme.typography.bodyMedium
+                    )
+                    Spacer(Modifier.height(8.dp))
+                    NeoButton(
+                        if (hasRecovery) "Buat Ulang Kode Pemulihan"
+                        else "Buat Kode Pemulihan",
+                        background = KaitColors.Sky
+                    ) {
+                        issuedCode = state.settings.generateRecoveryCode()
+                        hasRecovery = true
                     }
                 }
                 Spacer(Modifier.height(12.dp))
@@ -239,10 +264,43 @@ fun SettingsScreen(state: AppState) {
         PinDialog(
             onDismiss = { showPinDialog = false },
             onSave = { pin ->
-                state.settings.setPin(pin)
+                issuedCode = state.settings.setPin(pin)
                 hasPin = true
+                hasRecovery = state.settings.hasRecoveryCode
                 showPinDialog = false
                 state.toast = "Kunci PIN aktif."
+            }
+        )
+    }
+
+    issuedCode?.let { code ->
+        val clipboard = androidx.compose.ui.platform.LocalClipboardManager.current
+        AlertDialog(
+            onDismissRequest = { issuedCode = null },
+            title = { Text("Kode Pemulihan PIN", fontWeight = FontWeight.Black) },
+            text = {
+                androidx.compose.foundation.layout.Column {
+                    Text(
+                        "Simpan kode ini di tempat aman. Kode hanya ditampilkan " +
+                            "sekali ini dan dipakai untuk reset PIN kalau lupa, " +
+                            "tanpa menghapus sesi akun."
+                    )
+                    Spacer(Modifier.height(12.dp))
+                    Text(code, style = MaterialTheme.typography.headlineSmall)
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    clipboard.setText(
+                        androidx.compose.ui.text.AnnotatedString(code)
+                    )
+                    state.toast = "Kode pemulihan disalin."
+                }) { Text("Salin") }
+            },
+            dismissButton = {
+                TextButton(onClick = { issuedCode = null }) {
+                    Text("Sudah Disimpan")
+                }
             }
         )
     }

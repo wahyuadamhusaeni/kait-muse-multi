@@ -34,7 +34,7 @@ object Notifier {
 
     fun notifyUnread(context: Context, accountId: String, accountName: String, count: Int) {
         show(
-            context, CHANNEL_MESSAGES, accountId.hashCode(),
+            context, CHANNEL_MESSAGES, accountId.hashCode() * 31 + 1,
             "Pesan baru di $accountName",
             if (count <= 1) "Ada balasan baru dari Muse."
             else "Ada $count balasan baru dari Muse.",
@@ -44,7 +44,7 @@ object Notifier {
 
     fun notifyApprovals(context: Context, accountId: String, accountName: String, count: Int) {
         show(
-            context, CHANNEL_APPROVALS, accountId.hashCode() + 1,
+            context, CHANNEL_APPROVALS, accountId.hashCode() * 31 + 2,
             "Persetujuan menunggu di $accountName",
             "$count permintaan persetujuan menunggu tindakanmu.",
             accountId
@@ -70,6 +70,7 @@ object Notifier {
             .setAutoCancel(true)
             .setContentIntent(pending)
             .build()
+        if (!NotificationManagerCompat.from(context).areNotificationsEnabled()) return
         runCatching {
             NotificationManagerCompat.from(context).notify(id, notification)
         }

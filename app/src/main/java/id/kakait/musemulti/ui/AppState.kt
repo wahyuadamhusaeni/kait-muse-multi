@@ -34,6 +34,16 @@ class AppState(private val context: Context) : PageEvents {
     var quotaSyncingId by mutableStateOf<String?>(null)
         private set
 
+    /** Progres muat halaman per akun, 0 sampai 100. */
+    val pageProgress = androidx.compose.runtime.mutableStateMapOf<String, Int>()
+
+    /** Pesan error halaman per akun, null bila sehat. */
+    val pageErrors = androidx.compose.runtime.mutableStateMapOf<String, String?>()
+
+    /** Naik saat WebView harus dibuat ulang, misalnya renderer mati. */
+    var workspaceEpoch by mutableStateOf(0)
+        private set
+
     val pool = WebPool(appContext, this)
 
     fun profile(id: String?): AccountProfile? = profiles.firstOrNull { it.id == id }
@@ -67,6 +77,7 @@ class AppState(private val context: Context) : PageEvents {
 
     fun deleteProfile(id: String) {
         val profile = profile(id) ?: return
+        if (openAccountId == id) closeWorkspace()
         pool.resetSession(profile)
         profile.avatarPath?.let { runCatching { File(it).delete() } }
         profiles.removeAll { it.id == id }
@@ -76,6 +87,7 @@ class AppState(private val context: Context) : PageEvents {
 
     fun resetSession(id: String) {
         val profile = profile(id) ?: return
+        if (openAccountId == id) closeWorkspace()
         pool.resetSession(profile)
         update(id) {
             it.copy(
@@ -98,8 +110,17 @@ class AppState(private val context: Context) : PageEvents {
         runCatching {
             val dir = File(appContext.filesDir, "avatars").apply { mkdirs() }
             val target = File(dir, "$id.jpg")
+            val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
             appContext.contentResolver.openInputStream(uri)?.use { input ->
-                val bitmap = BitmapFactory.decodeStream(input)
+                BitmapFactory.decodeStream(input, null, bounds)
+            }
+            var sample = 1
+            while (maxOf(bounds.outWidth, bounds.outHeight) / (sample * 2) >= 512) {
+                sample *= 2
+            }
+            val options = BitmapFactory.Options().apply { inSampleSize = sample }
+            appContext.contentResolver.openInputStream(uri)?.use { input ->
+                val bitmap = BitmapFactory.decodeStream(input, null, options)
                     ?: throw IllegalStateException("Gambar tidak terbaca")
                 val scaled = scaleDown(bitmap, 512)
                 target.outputStream().use { out ->
@@ -125,27 +146,48 @@ class AppState(private val context: Context) : PageEvents {
 
     // ---------- buka dan tutup workspace ----------
     fun openAccount(id: String) {
-        openAccountId = id
+        if (profile(id) == null) return
+        // WebView sengaja TIDAK dibuat di sini. Pembuatan dan loadUrl
+        // terjadi di AndroidView workspace dengan context Activity,
+        // supaya halaman tidak selesai dimuat di luar layar lalu
+        // tampil blank putih seperti bug v0.1.0.
         pool.markAllInactive()
-        profile(id)?.let { pool.obtain(it) }
-        pool.setActive(id, true)
+        pool.protectedAccountId = id
+        pageErrors[id] = null
+        openAccountId = id
         update(id) { it.copy(unreadCount = 0) }
     }
 
     fun closeWorkspace() {
         pool.setActive(openAccountId, false)
+        pool.protectedAccountId = null
+        pool.flushCookies()
         openAccountId = null
     }
 
     fun syncQuota(id: String) {
         val profile = profile(id) ?: return
         quotaSyncingId = id
-        pool.syncQuota(profile, manual = true)
+        pool.syncQuota(profile, manual = true) {
+            if (quotaSyncingId == id) quotaSyncingId = null
+        }
     }
 
     fun syncAllQuotas() {
-        profiles.forEach { pool.syncQuota(it, manual = false) }
-        toast = "Sinkron kuota semua akun dimulai."
+        // Berurutan, bukan sekaligus, supaya tidak membuat banyak
+        // WebView latar yang saling mengusir dari kolam hangat.
+        val queue = profiles.toList()
+        if (queue.isEmpty()) return
+        toast = "Sinkron kuota ${queue.size} akun dimulai."
+        fun next(index: Int) {
+            if (index >= queue.size) {
+                quotaSyncingId = null
+                return
+            }
+            quotaSyncingId = queue[index].id
+            pool.syncQuota(queue[index], manual = false) { next(index + 1) }
+        }
+        next(0)
     }
 
     fun freeRam(id: String) {
@@ -223,8 +265,30 @@ class AppState(private val context: Context) : PageEvents {
     }
 
     override fun onUrlChanged(accountId: String, url: String) {
-        if (url.contains("muse.ai") && profile(accountId)?.lastUrl != url) {
+        if (AccountProfile.isMuseUrl(url) && profile(accountId)?.lastUrl != url) {
             update(accountId) { it.copy(lastUrl = url) }
         }
+    }
+
+    override fun onPageProgress(accountId: String, progress: Int) {
+        if (pageProgress[accountId] != progress) {
+            pageProgress[accountId] = progress
+        }
+    }
+
+    override fun onPageError(accountId: String, message: String?) {
+        if (pageErrors[accountId] != message) {
+            pageErrors[accountId] = message
+        }
+    }
+
+    override fun onRendererGone(accountId: String) {
+        pageErrors[accountId] =
+            "Mesin halaman berhenti, mungkin kehabisan memori. Halaman dibuat ulang."
+        if (accountId == openAccountId) workspaceEpoch++
+    }
+
+    override fun onMessage(accountId: String, text: String) {
+        toast = text
     }
 }

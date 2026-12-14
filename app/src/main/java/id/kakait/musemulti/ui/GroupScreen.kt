@@ -37,7 +37,9 @@ private data class GroupMessage(
     val accountName: String,
     val colorIndex: Int,
     var text: String,
-    var pending: Boolean
+    var pending: Boolean,
+    var baselineReply: String = "",
+    var stablePolls: Int = 0
 )
 
 /**
@@ -71,6 +73,8 @@ fun GroupScreen(state: AppState) {
                 "Mengirim prompt...", pending = true
             )
             messages.add(0, entry)
+            // Catat balasan lama supaya tidak dikira balasan baru.
+            state.pool.readLastReply(profile.id) { entry.baselineReply = it }
             state.pool.sendGroupPrompt(profile, text) { result ->
                 if (result != "sent") {
                     entry.text = "Gagal mengirim ($result). " +
@@ -90,16 +94,28 @@ fun GroupScreen(state: AppState) {
                 delay(4_000)
                 messages.filter { it.pending }.forEach { entry ->
                     state.pool.readLastReply(entry.accountId) { reply ->
-                        if (reply.isNotBlank()) {
-                            entry.text = reply
-                            // Tetap pending supaya balasan yang masih
-                            // bertumbuh ikut terbarui sampai batas waktu.
+                        if (reply.isNotBlank() && reply != entry.baselineReply) {
+                            if (reply == entry.text) {
+                                entry.stablePolls++
+                                // Teks tidak berubah dua kali pantau,
+                                // anggap balasan selesai.
+                                if (entry.stablePolls >= 2) entry.pending = false
+                            } else {
+                                entry.text = reply
+                                entry.stablePolls = 0
+                            }
                             refresh(messages)
                         }
                     }
                 }
             }
-            messages.forEach { it.pending = false }
+            messages.forEach { entry ->
+                if (entry.pending && entry.text == "Mengirim prompt...") {
+                    entry.text = "Belum ada balasan terbaca. Buka akun ini " +
+                        "untuk melihat langsung."
+                }
+                entry.pending = false
+            }
             refresh(messages)
             sending = false
         }

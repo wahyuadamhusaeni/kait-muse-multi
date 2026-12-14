@@ -120,6 +120,24 @@ object GitHubUpdate {
                     }
                 }
             }
+            if (target.length() < 100_000) {
+                throw IllegalStateException(
+                    "File unduhan tidak utuh, coba lagi."
+                )
+            }
+            if (android.os.Build.VERSION.SDK_INT >= 26 &&
+                !context.packageManager.canRequestPackageInstalls()
+            ) {
+                val settingsIntent = Intent(
+                    android.provider.Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
+                    android.net.Uri.parse("package:" + context.packageName)
+                ).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                context.startActivity(settingsIntent)
+                throw IllegalStateException(
+                    "Izinkan pemasangan aplikasi dari Kait Muse Multi, " +
+                        "lalu ketuk Unduh dan Pasang lagi."
+                )
+            }
             val uri = FileProvider.getUriForFile(
                 context, "${context.packageName}.fileprovider", target
             )

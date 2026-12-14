@@ -1,13 +1,31 @@
 # Kait Muse Multi
 
 Container Android multi-akun untuk muse.ai dengan isolasi sesi penuh per
-profil, gaya Neo-Brutalism, dan pemantauan kuota tiap akun. Versi 0.1.0
-langsung membawa seluruh fitur rancangan.
+profil, gaya Neo-Brutalism, dan pemantauan kuota tiap akun.
 
 Dibuat oleh Wahyu Adam Husaeni. Terinspirasi dari
 [muse-multi karya gustitriprayoga](https://github.com/gustitriprayoga/muse-multi)
 dan [muse-multi karya peraja](https://github.com/peraja/muse-multi), kode
 aplikasi ini ditulis sendiri dari nol.
+
+## Perubahan v0.1.1
+
+- Perbaikan bug blank putih saat membuka akun: WebView sekarang dibuat
+  dari context Activity di dalam workspace, diberi ukuran penuh,
+  di-resume saat tampil, dan dimuat ulang sekali bila halaman terlanjur
+  selesai sebelum view terpasang.
+- Indikator loading dan kartu error dengan tombol Muat Ulang, tidak ada
+  lagi layar putih diam. Renderer WebView yang mati dibuat ulang otomatis.
+- Kode pemulihan PIN: ditampilkan sekali saat PIN dibuat, bisa dipakai
+  reset PIN di layar kunci tanpa menghapus sesi akun.
+- Sinkron kuota semua akun berjalan berurutan dan menunggu halaman siap,
+  akun yang sedang terbuka tidak lagi terbuang dari kolam WebView.
+- Tab Grup tidak lagi menampilkan balasan lama sebagai balasan baru dan
+  selesai memantau saat teks balasan stabil.
+- Perbaikan unduhan memakai cookies profil yang benar, tautan skema
+  lain dibuka aplikasi luar, popup login diarahkan ke WebView yang sama,
+  avatar foto besar tidak lagi berisiko kehabisan memori, dan auto-update
+  memeriksa izin pemasangan aplikasi.
 
 ## Fitur
 

@@ -28,6 +28,7 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -47,10 +48,12 @@ import id.kakait.musemulti.web.WebPool
  */
 @Composable
 fun WorkspaceScreen(state: AppState, accountId: String) {
-    val profile = state.profile(accountId) ?: run {
-        state.closeWorkspace()
+    val profile = state.profile(accountId)
+    if (profile == null) {
+        LaunchedEffect(accountId) { state.closeWorkspace() }
         return
     }
+    LaunchedEffect(accountId) { state.pool.setActive(accountId, true) }
     var switcherOpen by remember { mutableStateOf(false) }
 
     BackHandler {
@@ -144,16 +147,79 @@ fun WorkspaceScreen(state: AppState, accountId: String) {
             }
         }
 
-        AndroidView(
-            factory = { state.pool.obtain(profile) },
-            update = { webView: WebView ->
-                val current = state.pool.obtain(profile)
-                if (webView !== current) {
-                    // Profil berganti, AndroidView dibuat ulang oleh key di pemanggil.
+        Box(Modifier.fillMaxSize()) {
+            AndroidView(
+                factory = { ctx -> state.pool.obtain(profile, ctx) },
+                update = { webView: WebView ->
+                    webView.resumeTimers()
+                    webView.onResume()
+                },
+                onRelease = { webView: WebView ->
+                    webView.onPause()
+                    (webView.parent as? android.view.ViewGroup)?.removeView(webView)
+                },
+                modifier = Modifier.fillMaxSize()
+            )
+
+            val progress = state.pageProgress[accountId] ?: 0
+            val error = state.pageErrors[accountId]
+            if (error != null) {
+                Column(
+                    Modifier
+                        .align(Alignment.Center)
+                        .padding(20.dp)
+                        .background(KaitColors.White, RoundedCornerShape(16.dp))
+                        .border(2.dp, KaitColors.Ink, RoundedCornerShape(16.dp))
+                        .padding(18.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    Text(
+                        "Halaman bermasalah",
+                        style = MaterialTheme.typography.titleLarge,
+                        fontWeight = FontWeight.Black
+                    )
+                    Text(error, style = MaterialTheme.typography.bodyMedium)
+                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        ToolbarChip("Muat Ulang") {
+                            state.pageErrors[accountId] = null
+                            val webView = state.pool.peek(accountId)
+                            if (webView == null ||
+                                webView.url.isNullOrBlank() ||
+                                webView.url == "about:blank"
+                            ) {
+                                webView?.loadUrl(WebPool.HOME_URL)
+                            } else {
+                                webView.reload()
+                            }
+                        }
+                        ToolbarChip("Beranda Muse") {
+                            state.pageErrors[accountId] = null
+                            state.pool.peek(accountId)?.loadUrl(WebPool.HOME_URL)
+                        }
+                    }
                 }
-            },
-            modifier = Modifier.fillMaxSize()
-        )
+            } else if (progress in 1..99) {
+                Column(
+                    Modifier
+                        .align(Alignment.TopCenter)
+                        .fillMaxWidth()
+                        .background(KaitColors.White)
+                        .padding(horizontal = 14.dp, vertical = 8.dp)
+                ) {
+                    Text(
+                        "Memuat muse.ai... $progress%",
+                        style = MaterialTheme.typography.labelLarge,
+                        fontWeight = FontWeight.Bold
+                    )
+                    androidx.compose.material3.LinearProgressIndicator(
+                        progress = { progress / 100f },
+                        modifier = Modifier.fillMaxWidth().padding(top = 6.dp),
+                        color = KaitColors.Ink,
+                        trackColor = KaitColors.Paper
+                    )
+                }
+            }
+        }
     }
 }
 

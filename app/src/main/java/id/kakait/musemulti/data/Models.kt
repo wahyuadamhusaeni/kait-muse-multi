@@ -98,6 +98,14 @@ data class AccountProfile(
     }
 
     companion object {
+        /** True hanya untuk URL https di domain muse.ai atau subdomainnya. */
+        fun isMuseUrl(url: String): Boolean {
+            val host = runCatching { java.net.URI(url).host }.getOrNull()
+                ?.lowercase() ?: return false
+            return url.startsWith("https://") &&
+                (host == "muse.ai" || host.endsWith(".muse.ai"))
+        }
+
         fun fromJson(o: JSONObject): AccountProfile = AccountProfile(
             id = o.optString("id").ifBlank { UUID.randomUUID().toString() },
             name = o.optString("name").ifBlank { "Akun" },
