@@ -1,0 +1,57 @@
+package id.kakait.musemulti
+
+import id.kakait.musemulti.data.AccountProfile
+import id.kakait.musemulti.data.ProfileTransfer
+import id.kakait.musemulti.data.QuotaInfo
+import id.kakait.musemulti.update.GitHubUpdate
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotEquals
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class CoreLogicTest {
+
+    @Test
+    fun quotaPayloadParsed() {
+        val q = QuotaInfo.parseBridgePayload(
+            """{"planName":"Pro","weeklyUsedPercent":42,"weeklyResetText":"20 Des",""" +
+                """"additionalUsedPercent":10,"additionalLeftText":"900 left",""" +
+                """"additionalPermanent":true}"""
+        )
+        assertEquals(42, q?.weeklyUsedPercent)
+        assertEquals("20 Des", q?.weeklyResetText)
+        assertEquals(10, q?.additionalUsedPercent)
+        assertTrue(q?.additionalPermanent == true)
+    }
+
+    @Test
+    fun emptyQuotaPayloadRejected() {
+        assertNull(QuotaInfo.parseBridgePayload("""{"planName":"Pro"}"""))
+        assertNull(QuotaInfo.parseBridgePayload("bukan json"))
+    }
+
+    @Test
+    fun exportImportKeepsNameAndColorOnly() {
+        val original = listOf(
+            AccountProfile(name = "Utama", colorIndex = 2, detectedName = "Rahasia"),
+            AccountProfile(name = "Cadangan", colorIndex = 5)
+        )
+        val exported = ProfileTransfer.exportJson(original)
+        assertFalse(exported.contains("Rahasia"))
+        val imported = ProfileTransfer.importJson(exported)
+        assertEquals(2, imported.size)
+        assertEquals("Utama", imported[0].name)
+        assertEquals(2, imported[0].colorIndex)
+        assertNotEquals(original[0].id, imported[0].id)
+    }
+
+    @Test
+    fun versionComparison() {
+        assertTrue(GitHubUpdate.isNewer("v0.2.0", "0.1.0"))
+        assertTrue(GitHubUpdate.isNewer("v1.0.0", "0.9.9"))
+        assertFalse(GitHubUpdate.isNewer("v0.1.0", "0.1.0"))
+        assertFalse(GitHubUpdate.isNewer("v0.1.0", "0.2.0"))
+    }
+}

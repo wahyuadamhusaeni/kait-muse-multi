@@ -1,0 +1,311 @@
+package id.kakait.musemulti
+
+import android.Manifest
+import android.app.Application
+import android.content.Intent
+import android.content.pm.PackageManager
+import android.net.Uri
+import android.os.Build
+import android.os.Bundle
+import android.webkit.ValueCallback
+import android.widget.Toast
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.compose.setContent
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.biometric.BiometricManager
+import androidx.biometric.BiometricPrompt
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Group
+import androidx.compose.material.icons.filled.Home
+import androidx.compose.material.icons.filled.Monitor
+import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.NavigationBar
+import androidx.compose.material3.NavigationBarItem
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.ui.unit.dp
+import androidx.core.content.ContextCompat
+import androidx.fragment.app.FragmentActivity
+import id.kakait.musemulti.ui.AppState
+import id.kakait.musemulti.ui.GroupScreen
+import id.kakait.musemulti.ui.HomeScreen
+import id.kakait.musemulti.ui.KaitColors
+import id.kakait.musemulti.ui.KaitTheme
+import id.kakait.musemulti.ui.MonitorScreen
+import id.kakait.musemulti.ui.NeoButton
+import id.kakait.musemulti.ui.NeoCard
+import id.kakait.musemulti.ui.SettingsScreen
+import id.kakait.musemulti.ui.WorkspaceScreen
+import id.kakait.musemulti.web.Notifier
+
+class KaitApp : Application() {
+    override fun onCreate() {
+        super.onCreate()
+        Notifier.ensureChannels(this)
+    }
+}
+
+private enum class Tab(val label: String) {
+    AKUN("Akun"), GRUP("Grup"), MONITOR("Monitor"), SETELAN("Setelan")
+}
+
+class MainActivity : FragmentActivity() {
+
+    private lateinit var state: AppState
+    private var pendingFileCallback: ValueCallback<Array<Uri>>? = null
+    private var pendingDeepLinkAccount: String? = null
+
+    private val filePicker =
+        registerForActivityResult(ActivityResultContracts.GetMultipleContents()) { uris ->
+            pendingFileCallback?.onReceiveValue(
+                if (uris.isEmpty()) null else uris.toTypedArray()
+            )
+            pendingFileCallback = null
+        }
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        state = AppState(this)
+        state.pool.fileChooser = { acceptTypes, callback ->
+            pendingFileCallback?.onReceiveValue(null)
+            pendingFileCallback = callback
+            val mime = acceptTypes.firstOrNull { it.contains("/") } ?: "*/*"
+            runCatching { filePicker.launch(mime) }
+                .onFailure {
+                    pendingFileCallback = null
+                    callback.onReceiveValue(null)
+                }
+            true
+        }
+        pendingDeepLinkAccount = intent?.getStringExtra(Notifier.EXTRA_ACCOUNT_ID)
+
+        setContent {
+            KaitTheme {
+                RootScreen(
+                    state = state,
+                    deepLinkAccount = pendingDeepLinkAccount,
+                    onBiometricRequest = { onResult -> promptBiometric(onResult) }
+                )
+            }
+        }
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        intent.getStringExtra(Notifier.EXTRA_ACCOUNT_ID)?.let { accountId ->
+            if (::state.isInitialized) state.openAccount(accountId)
+        }
+    }
+
+    private fun promptBiometric(onResult: (Boolean) -> Unit) {
+        val manager = BiometricManager.from(this)
+        val can = manager.canAuthenticate(
+            BiometricManager.Authenticators.BIOMETRIC_WEAK
+        ) == BiometricManager.BIOMETRIC_SUCCESS
+        if (!can) {
+            onResult(false)
+            return
+        }
+        val prompt = BiometricPrompt(
+            this,
+            ContextCompat.getMainExecutor(this),
+            object : BiometricPrompt.AuthenticationCallback() {
+                override fun onAuthenticationSucceeded(
+                    result: BiometricPrompt.AuthenticationResult
+                ) = onResult(true)
+
+                override fun onAuthenticationError(errorCode: Int, errString: CharSequence) =
+                    onResult(false)
+            }
+        )
+        prompt.authenticate(
+            BiometricPrompt.PromptInfo.Builder()
+                .setTitle("Buka Kait Muse Multi")
+                .setSubtitle("Verifikasi sidik jari atau wajah")
+                .setNegativeButtonText("Pakai PIN")
+                .build()
+        )
+    }
+}
+
+@Composable
+private fun RootScreen(
+    state: AppState,
+    deepLinkAccount: String?,
+    onBiometricRequest: ((Boolean) -> Unit) -> Unit
+) {
+    val context = LocalContext.current
+    var unlocked by remember { mutableStateOf(!state.settings.hasPin) }
+    var tab by remember { mutableStateOf(Tab.AKUN) }
+
+    val notificationPermission = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestPermission()
+    ) { }
+    LaunchedEffect(Unit) {
+        if (Build.VERSION.SDK_INT >= 33 &&
+            ContextCompat.checkSelfPermission(
+                context, Manifest.permission.POST_NOTIFICATIONS
+            ) != PackageManager.PERMISSION_GRANTED
+        ) {
+            notificationPermission.launch(Manifest.permission.POST_NOTIFICATIONS)
+        }
+    }
+
+    LaunchedEffect(state.toast) {
+        state.toast?.let {
+            Toast.makeText(context, it, Toast.LENGTH_LONG).show()
+            state.toast = null
+        }
+    }
+
+    LaunchedEffect(unlocked) {
+        if (unlocked && deepLinkAccount != null) {
+            state.openAccount(deepLinkAccount)
+        }
+    }
+
+    if (!unlocked) {
+        LockScreen(state, onBiometricRequest) { unlocked = true }
+        return
+    }
+
+    val openId = state.openAccountId
+    if (openId != null) {
+        key(openId) {
+            WorkspaceScreen(state, openId)
+        }
+        return
+    }
+
+    Scaffold(
+        containerColor = KaitColors.Paper,
+        bottomBar = {
+            NavigationBar(containerColor = KaitColors.White) {
+                NavigationBarItem(
+                    selected = tab == Tab.AKUN,
+                    onClick = { tab = Tab.AKUN },
+                    icon = { Icon(Icons.Filled.Home, contentDescription = "Akun") },
+                    label = { Text("Akun") }
+                )
+                NavigationBarItem(
+                    selected = tab == Tab.GRUP,
+                    onClick = { tab = Tab.GRUP },
+                    icon = { Icon(Icons.Filled.Group, contentDescription = "Grup") },
+                    label = { Text("Grup") }
+                )
+                NavigationBarItem(
+                    selected = tab == Tab.MONITOR,
+                    onClick = { tab = Tab.MONITOR },
+                    icon = { Icon(Icons.Filled.Monitor, contentDescription = "Monitor") },
+                    label = { Text("Monitor") }
+                )
+                NavigationBarItem(
+                    selected = tab == Tab.SETELAN,
+                    onClick = { tab = Tab.SETELAN },
+                    icon = { Icon(Icons.Filled.Settings, contentDescription = "Setelan") },
+                    label = { Text("Setelan") }
+                )
+            }
+        }
+    ) { padding ->
+        Box(Modifier.fillMaxSize().padding(padding)) {
+            when (tab) {
+                Tab.AKUN -> HomeScreen(state)
+                Tab.GRUP -> GroupScreen(state)
+                Tab.MONITOR -> MonitorScreen(state)
+                Tab.SETELAN -> SettingsScreen(state)
+            }
+        }
+    }
+}
+
+@Composable
+private fun LockScreen(
+    state: AppState,
+    onBiometricRequest: ((Boolean) -> Unit) -> Unit,
+    onUnlocked: () -> Unit
+) {
+    var pin by remember { mutableStateOf("") }
+    var error by remember { mutableStateOf("") }
+
+    LaunchedEffect(Unit) {
+        if (state.settings.biometricEnabled) {
+            onBiometricRequest { success -> if (success) onUnlocked() }
+        }
+    }
+
+    Column(
+        Modifier
+            .fillMaxSize()
+            .background(KaitColors.Paper)
+            .padding(20.dp),
+        verticalArrangement = Arrangement.Center
+    ) {
+        NeoCard(background = KaitColors.Amber) {
+            Text("Kait Muse Multi", style = MaterialTheme.typography.headlineLarge)
+            Text(
+                "Masukkan PIN untuk membuka sesi akun-akunmu.",
+                style = MaterialTheme.typography.bodyLarge
+            )
+            Spacer(Modifier.height(16.dp))
+            OutlinedTextField(
+                value = pin,
+                onValueChange = { pin = it.filter { c -> c.isDigit() }.take(8) },
+                label = { Text("PIN") },
+                visualTransformation = PasswordVisualTransformation(),
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword),
+                singleLine = true,
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(12.dp)
+            )
+            if (error.isNotBlank()) {
+                Spacer(Modifier.height(8.dp))
+                Text(error, color = MaterialTheme.colorScheme.error, fontWeight = FontWeight.Bold)
+            }
+            Spacer(Modifier.height(16.dp))
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                NeoButton("Buka", background = KaitColors.White) {
+                    if (state.settings.verifyPin(pin)) onUnlocked()
+                    else {
+                        error = "PIN salah."
+                        pin = ""
+                    }
+                }
+                if (state.settings.biometricEnabled) {
+                    NeoButton("Biometrik", background = KaitColors.Mint) {
+                        onBiometricRequest { success -> if (success) onUnlocked() }
+                    }
+                }
+            }
+        }
+    }
+}
