@@ -10,34 +10,41 @@ import android.os.Bundle
 import android.webkit.ValueCallback
 import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.enableEdgeToEdge
 import androidx.activity.compose.setContent
+import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.biometric.BiometricManager
 import androidx.biometric.BiometricPrompt
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.navigationBarsPadding
-import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.AccountCircle
 import androidx.compose.material.icons.filled.Group
-import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.Monitor
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
@@ -49,8 +56,12 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -62,18 +73,22 @@ import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import androidx.fragment.app.FragmentActivity
 import id.kakait.musemulti.ui.AppState
+import id.kakait.musemulti.ui.BrandMark
 import id.kakait.musemulti.ui.GroupScreen
 import id.kakait.musemulti.ui.HomeScreen
+import id.kakait.musemulti.ui.KaitButton
+import id.kakait.musemulti.ui.KaitButtonVariant
+import id.kakait.musemulti.ui.KaitCard
 import id.kakait.musemulti.ui.KaitColors
 import id.kakait.musemulti.ui.KaitTheme
 import id.kakait.musemulti.ui.MonitorScreen
-import id.kakait.musemulti.ui.NeoButton
-import id.kakait.musemulti.ui.NeoCard
 import id.kakait.musemulti.ui.SettingsScreen
 import id.kakait.musemulti.ui.WorkspaceScreen
+import id.kakait.musemulti.ui.rememberEscapeDismiss
 import id.kakait.musemulti.update.GitHubUpdate
 import id.kakait.musemulti.update.ReleaseInfo
 import id.kakait.musemulti.web.Notifier
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 class KaitApp : Application() {
@@ -123,7 +138,7 @@ class MainActivity : FragmentActivity() {
         pendingDeepLinkAccount = intent?.getStringExtra(Notifier.EXTRA_ACCOUNT_ID)
 
         setContent {
-            KaitTheme {
+            KaitTheme(themeMode = state.themeMode) {
                 RootScreen(
                     state = state,
                     deepLinkAccount = pendingDeepLinkAccount,
@@ -185,15 +200,17 @@ private fun RootScreen(
 ) {
     val context = LocalContext.current
     var unlocked by remember { mutableStateOf(!state.settings.hasPin) }
-    var tab by remember { mutableStateOf(Tab.AKUN) }
+    var tabName by rememberSaveable { mutableStateOf(Tab.AKUN.name) }
+    val tab = runCatching { Tab.valueOf(tabName) }.getOrDefault(Tab.AKUN)
     var updateRelease by remember { mutableStateOf<ReleaseInfo?>(null) }
     var updateProgress by remember { mutableStateOf<Int?>(null) }
-    val scope = androidx.compose.runtime.rememberCoroutineScope()
+    val scope = rememberCoroutineScope()
 
     val notificationPermission = rememberLauncherForActivityResult(
         ActivityResultContracts.RequestPermission()
     ) { }
-    LaunchedEffect(Unit) {
+    LaunchedEffect(unlocked) {
+        if (!unlocked) return@LaunchedEffect
         if (Build.VERSION.SDK_INT >= 33 &&
             ContextCompat.checkSelfPermission(
                 context, Manifest.permission.POST_NOTIFICATIONS
@@ -210,7 +227,7 @@ private fun RootScreen(
         }
     }
 
-    LaunchedEffect(unlocked) {
+    LaunchedEffect(unlocked, deepLinkAccount) {
         if (unlocked && deepLinkAccount != null) {
             state.openAccount(deepLinkAccount)
         }
@@ -228,23 +245,36 @@ private fun RootScreen(
 
     updateRelease?.let { release ->
         AlertDialog(
+            modifier = rememberEscapeDismiss {
+                if (updateProgress == null) updateRelease = null
+            },
             onDismissRequest = { if (updateProgress == null) updateRelease = null },
-            title = { Text("Ada versi baru ${release.tag}") },
+            title = { Text("Versi baru ${release.tag}", fontWeight = FontWeight.Bold) },
             text = {
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Column(
+                    Modifier
+                        .heightIn(max = 360.dp)
+                        .verticalScroll(rememberScrollState()),
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
                     Text(
-                        release.notes.ifBlank { release.name }.take(800),
+                        release.notes.ifBlank { release.name }.take(1200),
                         style = MaterialTheme.typography.bodyMedium
                     )
                     updateProgress?.let { pct ->
                         Text("Mengunduh $pct%", fontWeight = FontWeight.Bold)
+                        LinearProgressIndicator(
+                            progress = { pct / 100f },
+                            modifier = Modifier.fillMaxWidth(),
+                            color = KaitColors.Accent,
+                            trackColor = KaitColors.SurfaceAlt
+                        )
                     }
                 }
             },
             confirmButton = {
-                NeoButton(
-                    if (updateProgress == null) "Unduh dan Pasang" else "Mengunduh...",
-                    background = KaitColors.Amber,
+                KaitButton(
+                    if (updateProgress == null) "Unduh dan pasang" else "Mengunduh...",
                     enabled = updateProgress == null
                 ) {
                     scope.launch {
@@ -259,9 +289,11 @@ private fun RootScreen(
                 }
             },
             dismissButton = {
-                NeoButton("Nanti Saja", background = KaitColors.White) {
-                    updateRelease = null
-                }
+                KaitButton(
+                    "Nanti saja",
+                    variant = KaitButtonVariant.Secondary,
+                    enabled = updateProgress == null
+                ) { updateRelease = null }
             }
         )
     }
@@ -284,59 +316,31 @@ private fun RootScreen(
     Scaffold(
         containerColor = KaitColors.Paper,
         bottomBar = {
-            NavigationBar(containerColor = KaitColors.White) {
-                NavigationBarItem(
-                    selected = tab == Tab.AKUN,
-                    onClick = { tab = Tab.AKUN },
-                    icon = { Icon(Icons.Filled.Home, contentDescription = "Akun") },
-                    label = { Text("Akun") },
-                    colors = NavigationBarItemDefaults.colors(
-                        selectedIconColor = KaitColors.Amber,
-                        selectedTextColor = KaitColors.Amber,
-                        unselectedIconColor = KaitColors.Muted,
-                        unselectedTextColor = KaitColors.Muted,
-                        indicatorColor = KaitColors.Lilac
-                    )
+            NavigationBar(
+                containerColor = KaitColors.Surface,
+                tonalElevation = 0.dp
+            ) {
+                val items = listOf(
+                    Triple(Tab.AKUN, Icons.Filled.AccountCircle, "Akun"),
+                    Triple(Tab.GRUP, Icons.Filled.Group, "Grup"),
+                    Triple(Tab.MONITOR, Icons.Filled.Monitor, "Monitor"),
+                    Triple(Tab.SETELAN, Icons.Filled.Settings, "Setelan")
                 )
-                NavigationBarItem(
-                    selected = tab == Tab.GRUP,
-                    onClick = { tab = Tab.GRUP },
-                    icon = { Icon(Icons.Filled.Group, contentDescription = "Grup") },
-                    label = { Text("Grup") },
-                    colors = NavigationBarItemDefaults.colors(
-                        selectedIconColor = KaitColors.Amber,
-                        selectedTextColor = KaitColors.Amber,
-                        unselectedIconColor = KaitColors.Muted,
-                        unselectedTextColor = KaitColors.Muted,
-                        indicatorColor = KaitColors.Lilac
+                items.forEach { (target, icon, label) ->
+                    NavigationBarItem(
+                        selected = tab == target,
+                        onClick = { tabName = target.name },
+                        icon = { Icon(icon, contentDescription = label) },
+                        label = { Text(label) },
+                        colors = NavigationBarItemDefaults.colors(
+                            selectedIconColor = KaitColors.Accent,
+                            selectedTextColor = KaitColors.Accent,
+                            unselectedIconColor = KaitColors.Muted,
+                            unselectedTextColor = KaitColors.Muted,
+                            indicatorColor = KaitColors.AccentSoft
+                        )
                     )
-                )
-                NavigationBarItem(
-                    selected = tab == Tab.MONITOR,
-                    onClick = { tab = Tab.MONITOR },
-                    icon = { Icon(Icons.Filled.Monitor, contentDescription = "Monitor") },
-                    label = { Text("Monitor") },
-                    colors = NavigationBarItemDefaults.colors(
-                        selectedIconColor = KaitColors.Amber,
-                        selectedTextColor = KaitColors.Amber,
-                        unselectedIconColor = KaitColors.Muted,
-                        unselectedTextColor = KaitColors.Muted,
-                        indicatorColor = KaitColors.Lilac
-                    )
-                )
-                NavigationBarItem(
-                    selected = tab == Tab.SETELAN,
-                    onClick = { tab = Tab.SETELAN },
-                    icon = { Icon(Icons.Filled.Settings, contentDescription = "Setelan") },
-                    label = { Text("Setelan") },
-                    colors = NavigationBarItemDefaults.colors(
-                        selectedIconColor = KaitColors.Amber,
-                        selectedTextColor = KaitColors.Amber,
-                        unselectedIconColor = KaitColors.Muted,
-                        unselectedTextColor = KaitColors.Muted,
-                        indicatorColor = KaitColors.Lilac
-                    )
-                )
+                }
             }
         }
     ) { padding ->
@@ -351,136 +355,202 @@ private fun RootScreen(
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun LockScreen(
     state: AppState,
     onBiometricRequest: ((Boolean) -> Unit) -> Unit,
     onUnlocked: () -> Unit
 ) {
+    val context = LocalContext.current
     var pin by remember { mutableStateOf("") }
     var error by remember { mutableStateOf("") }
     var showRecovery by remember { mutableStateOf(false) }
     var recoveryCode by remember { mutableStateOf("") }
     var newPin by remember { mutableStateOf("") }
     var issuedCode by remember { mutableStateOf<String?>(null) }
+    var failedAttempts by remember { mutableIntStateOf(0) }
+    var cooldownUntil by remember { mutableLongStateOf(0L) }
+    var cooldownLeft by remember { mutableIntStateOf(0) }
+    val canBiometric = remember {
+        BiometricManager.from(context).canAuthenticate(
+            BiometricManager.Authenticators.BIOMETRIC_WEAK
+        ) == BiometricManager.BIOMETRIC_SUCCESS
+    }
+    val showBiometric = state.settings.biometricEnabled && canBiometric
 
     LaunchedEffect(Unit) {
-        if (state.settings.biometricEnabled) {
+        if (showBiometric) {
             onBiometricRequest { success -> if (success) onUnlocked() }
         }
     }
+    LaunchedEffect(cooldownUntil) {
+        while (cooldownUntil > System.currentTimeMillis()) {
+            cooldownLeft = ((cooldownUntil - System.currentTimeMillis() + 999) / 1000).toInt()
+            delay(250)
+        }
+        cooldownLeft = 0
+        if (error.startsWith("Terlalu banyak")) error = ""
+    }
 
-    Column(
+    fun tryUnlock() {
+        if (cooldownLeft > 0) return
+        if (state.settings.verifyPin(pin)) {
+            onUnlocked()
+        } else {
+            pin = ""
+            failedAttempts++
+            if (failedAttempts >= 5) {
+                failedAttempts = 0
+                cooldownUntil = System.currentTimeMillis() + 30_000
+                cooldownLeft = 30
+                error = "Terlalu banyak percobaan. Coba lagi dalam 30 detik."
+            } else {
+                error = "PIN salah. Sisa ${5 - failedAttempts} percobaan sebelum jeda 30 detik."
+            }
+        }
+    }
+
+    BoxWithConstraints(
         Modifier
             .fillMaxSize()
             .background(KaitColors.Paper)
             .statusBarsPadding()
             .navigationBarsPadding()
             .imePadding()
-            .verticalScroll(androidx.compose.foundation.rememberScrollState())
-            .padding(20.dp),
-        verticalArrangement = Arrangement.Center
     ) {
-        NeoCard {
-            Text("Kait Muse Multi", style = MaterialTheme.typography.headlineLarge)
-            Text(
-                "Masukkan PIN untuk membuka sesi akun-akunmu.",
-                style = MaterialTheme.typography.bodyLarge
-            )
-            Spacer(Modifier.height(16.dp))
-            OutlinedTextField(
-                value = pin,
-                onValueChange = { pin = it.filter { c -> c.isDigit() }.take(8) },
-                label = { Text("PIN") },
-                visualTransformation = PasswordVisualTransformation(),
-                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword),
-                singleLine = true,
-                modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(12.dp)
-            )
-            if (error.isNotBlank()) {
-                Spacer(Modifier.height(8.dp))
-                Text(error, color = MaterialTheme.colorScheme.error, fontWeight = FontWeight.Bold)
+        val viewportHeight = maxHeight
+        Column(
+            Modifier
+                .fillMaxWidth()
+                .verticalScroll(rememberScrollState())
+                .heightIn(min = viewportHeight)
+                .padding(20.dp),
+            verticalArrangement = Arrangement.Center
+        ) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                BrandMark(36)
+                Spacer(Modifier.width(10.dp))
+                Text("Kait Muse Multi", style = MaterialTheme.typography.headlineMedium)
             }
-            Spacer(Modifier.height(16.dp))
-            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                NeoButton("Buka", background = KaitColors.White) {
-                    if (state.settings.verifyPin(pin)) onUnlocked()
-                    else {
-                        error = "PIN salah."
-                        pin = ""
-                    }
-                }
-                if (state.settings.biometricEnabled) {
-                    NeoButton("Biometrik", background = KaitColors.Mint) {
-                        onBiometricRequest { success -> if (success) onUnlocked() }
-                    }
-                }
-            }
-            if (state.settings.hasRecoveryCode && issuedCode == null) {
-                Spacer(Modifier.height(12.dp))
-                NeoButton(
-                    if (showRecovery) "Tutup Pemulihan" else "Lupa PIN?",
-                    background = KaitColors.Pink
-                ) { showRecovery = !showRecovery }
-            }
-            if (showRecovery && issuedCode == null) {
-                Spacer(Modifier.height(12.dp))
+            Spacer(Modifier.height(14.dp))
+            KaitCard {
                 Text(
-                    "Masukkan kode pemulihan yang kamu simpan saat PIN dibuat, " +
-                        "lalu PIN baru. Sesi akun tidak dihapus.",
-                    style = MaterialTheme.typography.bodyMedium
+                    "Masukkan PIN untuk membuka sesi akun-akunmu.",
+                    style = MaterialTheme.typography.bodyLarge
                 )
-                Spacer(Modifier.height(8.dp))
+                Spacer(Modifier.height(14.dp))
                 OutlinedTextField(
-                    value = recoveryCode,
-                    onValueChange = { recoveryCode = it.uppercase().take(20) },
-                    label = { Text("Kode pemulihan") },
-                    singleLine = true,
-                    modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(12.dp)
-                )
-                Spacer(Modifier.height(8.dp))
-                OutlinedTextField(
-                    value = newPin,
-                    onValueChange = { newPin = it.filter { c -> c.isDigit() }.take(8) },
-                    label = { Text("PIN baru, 4 sampai 8 digit") },
+                    value = pin,
+                    onValueChange = { pin = it.filter { c -> c.isDigit() }.take(8) },
+                    label = { Text("PIN") },
                     visualTransformation = PasswordVisualTransformation(),
-                    keyboardOptions = KeyboardOptions(
-                        keyboardType = KeyboardType.NumberPassword
-                    ),
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword),
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth(),
                     shape = RoundedCornerShape(12.dp)
                 )
-                Spacer(Modifier.height(10.dp))
-                NeoButton(
-                    "Reset PIN",
-                    background = KaitColors.Mint,
-                    enabled = recoveryCode.isNotBlank() && newPin.length in 4..8
+                if (error.isNotBlank()) {
+                    Spacer(Modifier.height(8.dp))
+                    Text(
+                        if (cooldownLeft > 0) {
+                            "Terlalu banyak percobaan. Coba lagi dalam $cooldownLeft detik."
+                        } else error,
+                        color = MaterialTheme.colorScheme.error,
+                        style = MaterialTheme.typography.bodyMedium,
+                        fontWeight = FontWeight.SemiBold
+                    )
+                }
+                Spacer(Modifier.height(14.dp))
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
-                    val fresh = state.settings.resetPinWithRecovery(recoveryCode, newPin)
-                    if (fresh == null) {
-                        error = "Kode pemulihan salah."
-                    } else {
-                        error = ""
-                        issuedCode = fresh
+                    KaitButton(
+                        "Buka",
+                        enabled = pin.isNotEmpty() && cooldownLeft == 0
+                    ) { tryUnlock() }
+                    if (showBiometric) {
+                        KaitButton(
+                            "Biometrik",
+                            variant = KaitButtonVariant.Secondary
+                        ) {
+                            onBiometricRequest { success -> if (success) onUnlocked() }
+                        }
                     }
                 }
-            }
-            issuedCode?.let { fresh ->
-                Spacer(Modifier.height(12.dp))
-                Text(
-                    "PIN berhasil direset. Ini kode pemulihan BARU, simpan baik-baik, " +
-                        "kode lama sudah hangus:",
-                    style = MaterialTheme.typography.bodyMedium,
-                    fontWeight = FontWeight.Bold
-                )
-                Spacer(Modifier.height(6.dp))
-                Text(fresh, style = MaterialTheme.typography.headlineSmall)
-                Spacer(Modifier.height(10.dp))
-                NeoButton("Sudah Disimpan, Buka", background = KaitColors.White) {
-                    onUnlocked()
+                if (state.settings.hasRecoveryCode && issuedCode == null) {
+                    Spacer(Modifier.height(10.dp))
+                    KaitButton(
+                        if (showRecovery) "Tutup pemulihan" else "Lupa PIN?",
+                        variant = KaitButtonVariant.Ghost
+                    ) { showRecovery = !showRecovery }
+                }
+                if (showRecovery && issuedCode == null) {
+                    Spacer(Modifier.height(10.dp))
+                    Text(
+                        "Masukkan kode pemulihan yang kamu simpan saat PIN dibuat, " +
+                            "lalu PIN baru. Sesi akun tidak dihapus.",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = KaitColors.Muted
+                    )
+                    Spacer(Modifier.height(8.dp))
+                    OutlinedTextField(
+                        value = recoveryCode,
+                        onValueChange = { recoveryCode = it.uppercase().take(20) },
+                        label = { Text("Kode pemulihan") },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth(),
+                        shape = RoundedCornerShape(12.dp)
+                    )
+                    Spacer(Modifier.height(8.dp))
+                    OutlinedTextField(
+                        value = newPin,
+                        onValueChange = { newPin = it.filter { c -> c.isDigit() }.take(8) },
+                        label = { Text("PIN baru, 4 sampai 8 digit") },
+                        visualTransformation = PasswordVisualTransformation(),
+                        keyboardOptions = KeyboardOptions(
+                            keyboardType = KeyboardType.NumberPassword
+                        ),
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth(),
+                        shape = RoundedCornerShape(12.dp)
+                    )
+                    Spacer(Modifier.height(10.dp))
+                    KaitButton(
+                        "Reset PIN",
+                        variant = KaitButtonVariant.Secondary,
+                        enabled = recoveryCode.isNotBlank() && newPin.length in 4..8
+                    ) {
+                        val fresh = state.settings.resetPinWithRecovery(recoveryCode, newPin)
+                        if (fresh == null) {
+                            error = "Kode pemulihan salah."
+                        } else {
+                            error = ""
+                            failedAttempts = 0
+                            cooldownUntil = 0L
+                            issuedCode = fresh
+                        }
+                    }
+                }
+                issuedCode?.let { fresh ->
+                    Spacer(Modifier.height(12.dp))
+                    Text(
+                        "PIN berhasil direset. Ini kode pemulihan BARU, simpan baik-baik, " +
+                            "kode lama sudah hangus:",
+                        style = MaterialTheme.typography.bodyMedium,
+                        fontWeight = FontWeight.Bold
+                    )
+                    Spacer(Modifier.height(6.dp))
+                    Text(
+                        fresh,
+                        style = MaterialTheme.typography.headlineSmall,
+                        color = KaitColors.Accent
+                    )
+                    Spacer(Modifier.height(10.dp))
+                    KaitButton("Sudah disimpan, buka", variant = KaitButtonVariant.Secondary) {
+                        onUnlocked()
+                    }
                 }
             }
         }

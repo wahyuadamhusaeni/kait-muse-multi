@@ -26,6 +26,7 @@ data class QuotaInfo(
     val additionalUsedPercent: Int? = null,
     val additionalLeftText: String = "",
     val additionalPermanent: Boolean = false,
+    val unlimited: Boolean = false,
     val syncedAtMillis: Long = 0L
 ) {
     fun toJson(): JSONObject = JSONObject().apply {
@@ -35,6 +36,7 @@ data class QuotaInfo(
         additionalUsedPercent?.let { put("additionalUsedPercent", it) }
         put("additionalLeftText", additionalLeftText)
         put("additionalPermanent", additionalPermanent)
+        put("unlimited", unlimited)
         put("syncedAtMillis", syncedAtMillis)
     }
 
@@ -46,6 +48,7 @@ data class QuotaInfo(
             additionalUsedPercent = if (o.has("additionalUsedPercent")) o.optInt("additionalUsedPercent") else null,
             additionalLeftText = o.optString("additionalLeftText"),
             additionalPermanent = o.optBoolean("additionalPermanent"),
+            unlimited = o.optBoolean("unlimited"),
             syncedAtMillis = o.optLong("syncedAtMillis")
         )
 
@@ -53,7 +56,7 @@ data class QuotaInfo(
         fun parseBridgePayload(raw: String): QuotaInfo? = runCatching {
             val o = JSONObject(raw)
             val q = fromJson(o).copy(syncedAtMillis = System.currentTimeMillis())
-            if (q.weeklyUsedPercent == null && q.additionalUsedPercent == null) null else q
+            if (!q.unlimited && q.weeklyUsedPercent == null && q.additionalUsedPercent == null) null else q
         }.getOrNull()
     }
 }
@@ -72,6 +75,7 @@ data class AccountProfile(
     val vmState: String = "",
     val vmName: String = "",
     val sessionExpired: Boolean = false,
+    val quotaStale: Boolean = false,
     val scheduledTasks: List<String> = emptyList(),
     val lastUrl: String = ""
 ) {
@@ -92,6 +96,7 @@ data class AccountProfile(
             put("vmState", vmState)
             put("vmName", vmName)
             put("sessionExpired", sessionExpired)
+            put("quotaStale", quotaStale)
             put("scheduledTasks", JSONArray(scheduledTasks))
             put("lastUrl", lastUrl)
         }
@@ -100,9 +105,11 @@ data class AccountProfile(
     companion object {
         /** True hanya untuk URL https di domain muse.ai atau subdomainnya. */
         fun isMuseUrl(url: String): Boolean {
-            val host = runCatching { java.net.URI(url).host }.getOrNull()
-                ?.lowercase() ?: return false
-            return url.startsWith("https://") &&
+            val uri = runCatching { java.net.URI(url) }.getOrNull() ?: return false
+            val host = uri.host?.lowercase() ?: return false
+            return uri.scheme.equals("https", ignoreCase = true) &&
+                uri.userInfo == null &&
+                (uri.port == -1 || uri.port == 443) &&
                 (host == "muse.ai" || host.endsWith(".muse.ai"))
         }
 
@@ -119,6 +126,7 @@ data class AccountProfile(
             vmState = o.optString("vmState"),
             vmName = o.optString("vmName"),
             sessionExpired = o.optBoolean("sessionExpired"),
+            quotaStale = o.optBoolean("quotaStale"),
             scheduledTasks = o.optJSONArray("scheduledTasks")?.let { arr ->
                 List(arr.length()) { arr.optString(it) }.filter { it.isNotBlank() }
             } ?: emptyList(),
@@ -150,11 +158,12 @@ object ProfileTransfer {
     fun importJson(raw: String): List<AccountProfile> {
         val root = JSONObject(raw)
         require(root.optString("format") == FORMAT) { "Format file tidak dikenal" }
+        require(root.optInt("version", VERSION) <= VERSION) { "Versi file belum didukung" }
         val arr = root.optJSONArray("profiles") ?: return emptyList()
         return List(arr.length()) { i ->
             val o = arr.getJSONObject(i)
             AccountProfile(
-                name = o.optString("name").ifBlank { "Akun ${i + 1}" },
+                name = o.optString("name").trim().take(48).ifBlank { "Akun ${i + 1}" },
                 colorIndex = o.optInt("colorIndex", i)
             )
         }

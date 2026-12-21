@@ -1,236 +1,249 @@
 package id.kakait.musemulti.ui
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.material3.Checkbox
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateListOf
-import androidx.compose.runtime.mutableStateMapOf
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import id.kakait.musemulti.data.AccountProfile
 import id.kakait.musemulti.data.CardColors
-import kotlinx.coroutines.delay
-import kotlinx.coroutines.launch
-
-private data class GroupMessage(
-    val accountId: String,
-    val accountName: String,
-    val colorIndex: Int,
-    var text: String,
-    var pending: Boolean,
-    var baselineReply: String = "",
-    var stablePolls: Int = 0
-)
 
 /**
  * Tab Grup: satu prompt dikirim paralel ke beberapa akun terpilih.
  * Orkestrasi murni lokal lewat WebView tiap profil, tanpa server luar.
- * Balasan dibaca berkala dari pesan asisten terakhir tiap akun.
+ * State disimpan di AppState supaya balasan tidak hilang saat pindah tab
+ * dan pemantauan tetap jalan sampai selesai atau dihentikan.
  */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun GroupScreen(state: AppState) {
-    val selected = remember { mutableStateMapOf<String, Boolean>() }
-    var prompt by remember { mutableStateOf("") }
-    var sending by remember { mutableStateOf(false) }
-    val messages = remember { mutableStateListOf<GroupMessage>() }
-    val scope = rememberCoroutineScope()
-
-    fun send() {
-        val targets = state.profiles.filter { selected[it.id] == true }
-        if (targets.isEmpty()) {
-            state.toast = "Pilih minimal satu akun dulu."
-            return
-        }
-        if (prompt.isBlank()) {
-            state.toast = "Tulis prompt dulu."
-            return
-        }
-        sending = true
-        val text = prompt.trim()
-        targets.forEach { profile ->
-            val entry = GroupMessage(
-                profile.id, profile.name, profile.colorIndex,
-                "Mengirim prompt...", pending = true
-            )
-            messages.add(0, entry)
-            // Catat balasan lama supaya tidak dikira balasan baru.
-            state.pool.readLastReply(profile.id) { entry.baselineReply = it }
-            state.pool.sendGroupPrompt(profile, text) { result ->
-                if (result != "sent") {
-                    entry.text = "Gagal mengirim ($result). " +
-                        "Buka akun ini sekali dan pastikan sudah login, lalu coba lagi."
-                    entry.pending = false
-                    refresh(messages)
-                }
-            }
-        }
-        prompt = ""
-        // Pantau balasan tiap akun selama maksimal 3 menit.
-        scope.launch {
-            val deadline = System.currentTimeMillis() + 180_000
-            while (System.currentTimeMillis() < deadline &&
-                messages.any { it.pending }
-            ) {
-                delay(4_000)
-                messages.filter { it.pending }.forEach { entry ->
-                    state.pool.readLastReply(entry.accountId) { reply ->
-                        if (reply.isNotBlank() && reply != entry.baselineReply) {
-                            if (reply == entry.text) {
-                                entry.stablePolls++
-                                // Teks tidak berubah dua kali pantau,
-                                // anggap balasan selesai.
-                                if (entry.stablePolls >= 2) entry.pending = false
-                            } else {
-                                entry.text = reply
-                                entry.stablePolls = 0
-                            }
-                            refresh(messages)
-                        }
-                    }
-                }
-            }
-            messages.forEach { entry ->
-                if (entry.pending && entry.text == "Mengirim prompt...") {
-                    entry.text = "Belum ada balasan terbaca. Buka akun ini " +
-                        "untuk melihat langsung."
-                }
-                entry.pending = false
-            }
-            refresh(messages)
-            sending = false
-        }
-    }
+    val group = state.group
+    val selectedCount = state.profiles.count { group.selected[it.id] == true }
 
     LazyColumn(
-        Modifier.fillMaxSize().imePadding().padding(horizontal = 16.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp)
+        Modifier.fillMaxSize().imePadding(),
+        contentPadding = androidx.compose.foundation.layout.PaddingValues(
+            start = 16.dp, end = 16.dp, top = 12.dp, bottom = 24.dp
+        ),
+        verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
         item {
-            Spacer(Modifier.height(28.dp))
-            Text("Grup Multi-Akun", style = MaterialTheme.typography.headlineLarge)
-            Text(
-                "Satu prompt untuk beberapa akun Muse sekaligus. " +
-                    "Semua berjalan lokal di perangkat ini.",
-                style = MaterialTheme.typography.bodyMedium, color = KaitColors.Muted
+            ScreenHeader(
+                title = "Grup",
+                subtitle = "Satu prompt untuk beberapa akun Muse. Semua berjalan lokal di perangkat ini."
             )
-            Spacer(Modifier.height(12.dp))
+            Spacer(Modifier.height(14.dp))
             if (state.profiles.isEmpty()) {
-                NeoCard(background = KaitColors.Peach) {
-                    Text("Tambah akun dulu di tab Akun untuk memakai Grup.")
+                KaitCard {
+                    EmptyState(
+                        title = "Belum ada akun",
+                        body = "Tambahkan akun dulu di tab Akun untuk memakai Grup."
+                    )
                 }
             } else {
-                NeoCard {
-                    Text("Pilih akun penerima", style = MaterialTheme.typography.titleMedium)
-                    state.profiles.forEach { profile ->
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .clickable {
-                                    selected[profile.id] =
-                                        selected[profile.id] != true
-                                }
-                                .padding(vertical = 4.dp)
-                        ) {
-                            Checkbox(
-                                checked = selected[profile.id] == true,
-                                onCheckedChange = { selected[profile.id] = it }
-                            )
-                            Avatar(profile, 34)
-                            Spacer(Modifier.padding(horizontal = 4.dp))
-                            Text(profile.name, Modifier.weight(1f))
-                            profile.quota?.weeklyUsedPercent?.let {
-                                NeoChip("weekly $it%")
-                            }
+                SectionHeader(
+                    "Penerima",
+                    action = {
+                        Text(
+                            "$selectedCount dari ${state.profiles.size} dipilih",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = KaitColors.Muted
+                        )
+                    }
+                )
+                Spacer(Modifier.height(10.dp))
+                KaitCard {
+                    state.profiles.forEachIndexed { index, profile ->
+                        if (index > 0) {
+                            Box(Modifier.fillMaxWidth().height(1.dp).background(KaitColors.Line))
                         }
+                        RecipientRow(
+                            profile = profile,
+                            checked = group.selected[profile.id] == true,
+                            onCheckedChange = { group.selected[profile.id] = it }
+                        )
                     }
                     Spacer(Modifier.height(8.dp))
-                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                        NeoButton("Pilih Semua", background = KaitColors.Mint) {
-                            state.profiles.forEach { selected[it.id] = true }
+                    FlowRow(
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        KaitButton(
+                            "Pilih semua",
+                            variant = KaitButtonVariant.Secondary,
+                            enabled = selectedCount < state.profiles.size
+                        ) {
+                            state.profiles.forEach { group.selected[it.id] = true }
                         }
-                        NeoButton("Kosongkan", background = KaitColors.Paper) {
-                            selected.clear()
-                        }
+                        KaitButton(
+                            "Kosongkan",
+                            variant = KaitButtonVariant.Ghost,
+                            enabled = selectedCount > 0
+                        ) { group.selected.clear() }
                     }
                 }
-                Spacer(Modifier.height(12.dp))
+                Spacer(Modifier.height(14.dp))
                 OutlinedTextField(
-                    value = prompt, onValueChange = { prompt = it },
+                    value = group.prompt,
+                    onValueChange = { group.prompt = it.take(4000) },
                     modifier = Modifier.fillMaxWidth(),
-                    placeholder = { Text("Tulis prompt untuk semua akun terpilih") },
-                    minLines = 3, maxLines = 6,
+                    label = { Text("Prompt") },
+                    placeholder = { Text("Tulis pertanyaan yang sama untuk semua akun terpilih") },
+                    minLines = 3,
+                    maxLines = 6,
                     shape = RoundedCornerShape(12.dp)
                 )
                 Spacer(Modifier.height(10.dp))
-                NeoButton(
-                    if (sending) "Mengirim dan memantau balasan..." else "Kirim ke Grup",
-                    background = KaitColors.Amber,
-                    enabled = !sending
-                ) { send() }
-                if (messages.isNotEmpty()) {
-                    Spacer(Modifier.height(16.dp))
-                    SectionTitle("Balasan")
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    KaitButton(
+                        if (group.sending) "Mengirim dan memantau..." else "Kirim ke grup",
+                        enabled = !group.sending && selectedCount > 0 && group.prompt.isNotBlank()
+                    ) { state.sendGroup() }
+                    if (group.sending) {
+                        KaitButton(
+                            "Hentikan",
+                            variant = KaitButtonVariant.Secondary
+                        ) { state.cancelGroup() }
+                    }
                 }
-            }
-        }
-        items(messages.toList(), key = { it.accountId + it.hashCode() }) { message ->
-            NeoCard {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Box(
-                        Modifier
-                            .size(12.dp)
-                            .background(
-                                Color(CardColors.argbAt(message.colorIndex)),
-                                CircleShape
-                            )
+                if (group.sending) {
+                    Spacer(Modifier.height(8.dp))
+                    LinearProgressIndicator(
+                        modifier = Modifier.fillMaxWidth(),
+                        color = KaitColors.Accent,
+                        trackColor = KaitColors.SurfaceAlt
                     )
-                    Spacer(Modifier.padding(horizontal = 5.dp))
+                    Spacer(Modifier.height(4.dp))
                     Text(
-                        message.accountName,
-                        style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.Bold,
-                        modifier = Modifier.weight(1f)
+                        "Balasan dipantau sampai 3 menit. Kamu boleh pindah tab; " +
+                            "pemantauan tetap berjalan.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = KaitColors.Muted
                     )
-                    if (message.pending) NeoChip("menunggu", KaitColors.Lilac)
                 }
-                Spacer(Modifier.height(6.dp))
-                Text(message.text, style = MaterialTheme.typography.bodyMedium)
+                if (group.messages.isNotEmpty()) {
+                    Spacer(Modifier.height(14.dp))
+                    SectionHeader("Balasan")
+                }
             }
         }
-        item { Spacer(Modifier.height(90.dp)) }
+        items(group.messages, key = { it.id }) { message ->
+            GroupMessageCard(message)
+        }
     }
 }
 
-/** Paksa recompose daftar pesan yang isinya berubah di tempat. */
-private fun refresh(messages: MutableList<GroupMessage>) {
-    if (messages.isEmpty()) return
-    val first = messages[0]
-    messages[0] = first.copy()
+@Composable
+private fun RecipientRow(
+    profile: AccountProfile,
+    checked: Boolean,
+    onCheckedChange: (Boolean) -> Unit
+) {
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .toggleable(
+                value = checked,
+                role = Role.Checkbox,
+                onValueChange = onCheckedChange
+            )
+            .heightIn(min = 52.dp)
+            .padding(vertical = 4.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Checkbox(checked = checked, onCheckedChange = null)
+        Spacer(Modifier.width(4.dp))
+        Avatar(profile, 34)
+        Spacer(Modifier.width(10.dp))
+        Column(Modifier.weight(1f)) {
+            Text(
+                profile.name,
+                style = MaterialTheme.typography.bodyLarge,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+            val quotaText = when {
+                profile.sessionExpired -> "Sesi berakhir"
+                profile.quota?.unlimited == true -> "Kuota tanpa batas"
+                profile.quota?.weeklyUsedPercent != null ->
+                    "Sisa ${100 - profile.quota.weeklyUsedPercent}% mingguan"
+                else -> "Belum ada data kuota"
+            }
+            Text(
+                quotaText,
+                style = MaterialTheme.typography.bodySmall,
+                color = if (profile.sessionExpired) KaitColors.Danger else KaitColors.Muted,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+        }
+    }
+}
+
+@Composable
+private fun GroupMessageCard(message: GroupMessage) {
+    KaitCard {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Box(
+                Modifier
+                    .size(12.dp)
+                    .clip(RoundedCornerShape(3.dp))
+                    .background(Color(CardColors.argbAt(message.colorIndex)))
+            )
+            Spacer(Modifier.width(8.dp))
+            Text(
+                message.accountName,
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.Bold,
+                modifier = Modifier.weight(1f),
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+            when {
+                message.pending -> KaitTag("Menunggu", KaitTagTone.Accent)
+                message.failed -> KaitTag("Gagal", KaitTagTone.Danger)
+            }
+        }
+        Spacer(Modifier.height(8.dp))
+        SelectionContainer {
+            Text(
+                message.text,
+                style = MaterialTheme.typography.bodyMedium,
+                color = if (message.failed) KaitColors.Danger else KaitColors.Ink
+            )
+        }
+    }
 }

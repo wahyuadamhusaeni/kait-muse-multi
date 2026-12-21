@@ -41,6 +41,16 @@ class SettingsStore(context: Context) {
         get() = prefs.getBoolean("notifications", true)
         set(v) = prefs.edit().putBoolean("notifications", v).apply()
 
+    /** SYSTEM, LIGHT, atau DARK. Disimpan sebagai string supaya mudah dibaca. */
+    var themeMode: String
+        get() = prefs.getString("theme_mode", "SYSTEM") ?: "SYSTEM"
+        set(v) = prefs.edit().putString("theme_mode", v).apply()
+
+    /** Nama profil WebView yang gagal dihapus dan perlu dicoba lagi. */
+    var pendingProfileDeletes: Set<String>
+        get() = prefs.getStringSet("pending_profile_deletes", emptySet())?.toSet() ?: emptySet()
+        set(v) = prefs.edit().putStringSet("pending_profile_deletes", v).apply()
+
     val hasPin: Boolean get() = prefs.contains("pin_hash")
     val hasRecoveryCode: Boolean get() = prefs.contains("recovery_hash")
 

@@ -20,14 +20,23 @@ import android.webkit.WebChromeClient
 import android.webkit.WebResourceError
 import android.webkit.WebResourceRequest
 import android.webkit.WebSettings
+import android.webkit.WebStorage
 import android.webkit.WebView
 import android.webkit.WebViewClient
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.webkit.ProfileStore
 import androidx.webkit.WebViewCompat
 import androidx.webkit.WebViewFeature
 import id.kakait.musemulti.data.AccountProfile
 import org.json.JSONArray
 import java.lang.ref.WeakReference
+import java.net.URI
+
+/** True bila WebView perangkat mendukung profil terpisah (cookie/storage per akun). */
+fun profilesAvailable(): Boolean =
+    WebViewFeature.isFeatureSupported(WebViewFeature.MULTI_PROFILE)
 
 /** Kejadian dari halaman muse.ai, diteruskan ke lapisan UI. */
 interface PageEvents {
@@ -90,13 +99,9 @@ class PageBridge(
  * dipakai dibebaskan dari RAM tanpa menghapus sesi login. Akun yang
  * sedang terbuka tidak pernah jadi korban pembersihan.
  *
- * Catatan bug v0.1.0: WebView dibuat dari applicationContext dan
- * loadUrl dipanggil sebelum view terpasang ke window, sehingga halaman
- * selesai dimuat di luar layar dan tidak pernah digambar ulang saat
- * ditampilkan, hasilnya blank putih. Sekarang WebView dibuat dari
- * context Activity yang diberikan pemanggil, diberi layoutParams
- * MATCH_PARENT, di-resume dan di-invalidate saat attach, dan dimuat
- * ulang sekali bila halaman terlanjur selesai sebelum attach pertama.
+ * Navigasi utama dibatasi ke domain Muse dan penyedia login tepercaya.
+ * Tautan lain dibuka di browser luar, sehingga halaman asing tidak pernah
+ * mendapat akses ke jembatan JavaScript KaitBridge.
  */
 class WebPool(
     context: Context,
@@ -107,17 +112,41 @@ class WebPool(
     private val warm = LinkedHashMap<String, WebView>(16, 0.75f, true)
     private val main = Handler(Looper.getMainLooper())
 
+    /** Salinan state dari [warm] supaya UI ikut berubah saat WebView dibuat/dibuang. */
+    var warmIds by mutableStateOf<Set<String>>(emptySet())
+        private set
+
     /** Akun yang sedang terbuka di workspace, dilindungi dari trim. */
     var protectedAccountId: String? = null
 
     /** Diisi Activity untuk membuka pemilih file saat halaman meminta upload. */
     var fileChooser: ((Array<String>, Boolean, ValueCallback<Array<Uri>>) -> Boolean)? = null
 
-    val warmAccountIds: Set<String> get() = warm.keys.toSet()
-    fun isWarm(accountId: String): Boolean = warm.containsKey(accountId)
+    val warmAccountIds: Set<String> get() = warmIds
+    fun isWarm(accountId: String): Boolean = accountId in warmIds
     fun peek(accountId: String): WebView? = warm[accountId]
 
+    private fun publishWarm() {
+        val next = warm.keys.toSet()
+        if (next != warmIds) warmIds = next
+    }
+
     private fun hostContext(): Context = activityRef.get() ?: appContext
+
+    private fun openExternal(uri: Uri) {
+        runCatching {
+            val scheme = uri.scheme?.lowercase()
+            val intent = if (scheme == "intent") {
+                Intent.parseUri(uri.toString(), Intent.URI_INTENT_SCHEME)
+            } else {
+                Intent(Intent.ACTION_VIEW, uri)
+            }
+            intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            hostContext().startActivity(intent)
+        }.onFailure {
+            events.onMessage("", "Tidak ada aplikasi yang bisa membuka tautan itu.")
+        }
+    }
 
     @SuppressLint("SetJavaScriptEnabled")
     fun obtain(profile: AccountProfile, uiContext: Context? = null): WebView {
@@ -145,9 +174,7 @@ class WebPool(
         webView.overScrollMode = View.OVER_SCROLL_IF_CONTENT_SCROLLS
 
         // Profil diisolasi sebelum menyentuh settings atau navigasi.
-        val profileCookies = if (
-            WebViewFeature.isFeatureSupported(WebViewFeature.MULTI_PROFILE)
-        ) {
+        val profileCookies = if (profilesAvailable()) {
             val storeProfile = ProfileStore.getInstance()
                 .getOrCreateProfile(profile.webProfileName)
             WebViewCompat.setProfile(webView, profile.webProfileName)
@@ -161,7 +188,6 @@ class WebPool(
         with(webView.settings) {
             javaScriptEnabled = true
             domStorageEnabled = true
-            databaseEnabled = true
             loadWithOverviewMode = true
             useWideViewPort = true
             setSupportZoom(true)
@@ -214,31 +240,46 @@ class WebPool(
             override fun shouldOverrideUrlLoading(
                 view: WebView, request: WebResourceRequest
             ): Boolean {
+                if (!request.isForMainFrame) return false
                 val uri = request.url
                 val scheme = uri.scheme?.lowercase()
-                if (scheme == "https" || scheme == "http") return false
+                if (scheme == "http" || scheme == "https") {
+                    if (isTrustedUrl(uri.toString())) return false
+                    // http di domain tepercaya dinaikkan ke https; selain itu
+                    // dibuka di browser luar.
+                    if (scheme == "http") {
+                        val upgraded = uri.toString().replaceFirst("http://", "https://")
+                        if (isTrustedUrl(upgraded)) {
+                            view.loadUrl(upgraded)
+                            return true
+                        }
+                    }
+                    openExternal(uri)
+                    return true
+                }
                 // Skema lain (mailto, tel, intent, dan sejenisnya) dibuka
                 // aplikasi luar, jangan ditelan diam-diam.
-                runCatching {
-                    val intent = if (scheme == "intent") {
-                        Intent.parseUri(uri.toString(), Intent.URI_INTENT_SCHEME)
-                    } else {
-                        Intent(Intent.ACTION_VIEW, uri)
-                    }
-                    intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                    hostContext().startActivity(intent)
-                }
+                openExternal(uri)
                 return true
             }
 
             override fun onPageStarted(view: WebView, url: String, favicon: android.graphics.Bitmap?) {
+                if (url != "about:blank" && !isTrustedUrl(url)) {
+                    view.stopLoading()
+                    events.onPageProgress(profile.id, 100)
+                    events.onPageError(
+                        profile.id,
+                        "Alamat di luar Muse dan penyedia login diblokir."
+                    )
+                    return
+                }
                 events.onPageError(profile.id, null)
                 events.onPageProgress(profile.id, 1)
             }
 
             override fun onPageFinished(view: WebView, url: String) {
                 if (!everAttached) finishedBeforeAttach = true
-                if (url.contains("muse.ai")) {
+                if (AccountProfile.isMuseUrl(url)) {
                     view.evaluateJavascript(PageScripts.observerJs, null)
                 }
                 runCatching { profileCookies.flush() }
@@ -266,7 +307,10 @@ class WebPool(
             ): Boolean {
                 // Renderer mati, misalnya kehabisan memori. Buang WebView
                 // ini dan minta UI membuat ulang, jangan blank diam.
-                if (warm[profile.id] === view) warm.remove(profile.id)
+                if (warm[profile.id] === view) {
+                    warm.remove(profile.id)
+                    publishWarm()
+                }
                 destroy(view)
                 events.onRendererGone(profile.id)
                 return true
@@ -340,6 +384,7 @@ class WebPool(
             }
         }
         warm[profile.id] = webView
+        publishWarm()
         trim()
         webView.loadUrl(startUrl(profile))
         return webView
@@ -356,6 +401,7 @@ class WebPool(
             warm.remove(eldest.key)
             destroy(eldest.value)
         }
+        publishWarm()
     }
 
     private fun destroy(webView: WebView) {
@@ -371,20 +417,70 @@ class WebPool(
     /** Bebaskan RAM satu akun. Sesi login tetap tersimpan di profilnya. */
     fun freeRam(accountId: String) {
         warm.remove(accountId)?.let { destroy(it) }
+        publishWarm()
     }
 
     fun freeAllRam() {
         val all = warm.values.toList()
         warm.clear()
-        all.forEach { destroy(it) }
+        destroyAll(all)
+        publishWarm()
     }
 
-    /** Hapus sesi login akun ini saja, profil lain tidak tersentuh. */
-    fun resetSession(profile: AccountProfile) {
+    private fun destroyAll(list: List<WebView>) = list.forEach { destroy(it) }
+
+    /**
+     * Hapus sesi login akun ini saja, profil lain tidak tersentuh.
+     * Mengembalikan true bila profil masih dipakai WebView dan perlu
+     * dicoba lagi saat aplikasi dibuka berikutnya.
+     */
+    fun resetSession(profile: AccountProfile): Boolean {
         freeRam(profile.id)
-        if (WebViewFeature.isFeatureSupported(WebViewFeature.MULTI_PROFILE)) {
-            runCatching { ProfileStore.getInstance().deleteProfile(profile.webProfileName) }
+        if (!profilesAvailable()) {
+            // Tanpa profil terpisah hanya ada satu wadah cookie bersama.
+            runCatching {
+                CookieManager.getInstance().removeAllCookies(null)
+                CookieManager.getInstance().flush()
+                WebStorage.getInstance().deleteAllData()
+            }
+            return false
         }
+        return !deleteProfile(profile.webProfileName)
+    }
+
+    /**
+     * Coba hapus profil WebView. False berarti profil masih ada (misalnya
+     * masih dimuat) sehingga harus dicoba lagi nanti. Cookies dan storage
+     * profil tetap dibersihkan lebih dulu supaya sesi langsung hangus.
+     */
+    private fun deleteProfile(name: String): Boolean {
+        if (!profilesAvailable()) return true
+        val store = ProfileStore.getInstance()
+        val exists = runCatching { name in store.allProfileNames }.getOrDefault(false)
+        val deleted = runCatching { store.deleteProfile(name) }.getOrDefault(false)
+        if (deleted || !exists) return true
+        runCatching {
+            store.getProfile(name)?.let { profile ->
+                profile.cookieManager.removeAllCookies(null)
+                profile.cookieManager.flush()
+                profile.webStorage.deleteAllData()
+            }
+        }
+        return false
+    }
+
+    /**
+     * Coba hapus profil yang tertunda dari sesi sebelumnya. Mengembalikan
+     * daftar nama yang masih perlu dicoba lagi.
+     */
+    fun retryPendingDeletes(pending: Set<String>, activeNames: Set<String>): Set<String> {
+        if (pending.isEmpty() || !profilesAvailable()) return pending
+        val remaining = linkedSetOf<String>()
+        pending.forEach { name ->
+            if (name in activeNames) return@forEach
+            if (!deleteProfile(name)) remaining += name
+        }
+        return remaining
     }
 
     fun setActive(accountId: String?, active: Boolean) {
@@ -399,7 +495,7 @@ class WebPool(
     }
 
     fun flushCookies() {
-        if (WebViewFeature.isFeatureSupported(WebViewFeature.MULTI_PROFILE)) {
+        if (profilesAvailable()) {
             runCatching {
                 ProfileStore.getInstance().allProfileNames.forEach { name ->
                     ProfileStore.getInstance().getProfile(name)?.cookieManager?.flush()
@@ -453,22 +549,37 @@ class WebPool(
         attempt(15)
     }
 
-    fun triggerWebAction(accountId: String, testId: String) {
-        warm[accountId]?.evaluateJavascript(PageScripts.clickTestIdJs(testId), null)
+    /** Klik elemen web berdasarkan data-testid, lalu laporkan berhasil/tidak. */
+    fun triggerWebAction(accountId: String, testId: String, onResult: (Boolean) -> Unit = {}) {
+        val webView = warm[accountId]
+        if (webView == null) {
+            onResult(false)
+            return
+        }
+        webView.evaluateJavascript(PageScripts.clickTestIdJs(testId)) { value ->
+            onResult(value == "true")
+        }
     }
 
     /**
      * Kirim prompt grup ke satu akun. Menunggu halaman siap sampai
      * 15 detik bila WebView baru dibuat di latar belakang.
+     * [isCancelled] dicek sebelum setiap percobaan ulang supaya pengiriman
+     * yang dihentikan pengguna tidak berlanjut diam-diam.
      */
     fun sendGroupPrompt(
         profile: AccountProfile,
         prompt: String,
+        isCancelled: () -> Boolean = { false },
         onResult: (String) -> Unit
     ) {
         val webView = obtain(profile)
         val escaped = org.json.JSONObject.quote(prompt)
         fun attempt(left: Int) {
+            if (isCancelled()) {
+                onResult("cancelled")
+                return
+            }
             if (warm[profile.id] !== webView) {
                 onResult("gagal")
                 return
@@ -477,10 +588,45 @@ class WebPool(
                 "window.__kaitSendPrompt ? window.__kaitSendPrompt($escaped) : 'belum-siap'"
             ) { value ->
                 val result = value?.trim('"') ?: "gagal"
-                if (result == "belum-siap" && left > 0) {
+                if (isCancelled()) {
+                    onResult("cancelled")
+                } else if (result == "belum-siap" && left > 0) {
                     main.postDelayed({ attempt(left - 1) }, 1_000)
                 } else {
                     onResult(result)
+                }
+            }
+        }
+        attempt(15)
+    }
+
+    /**
+     * Baca balasan asisten terakhir sebelum prompt dikirim. Bila WebView
+     * belum hangat, WebView dibuat dan ditunggu sampai skrip observer siap,
+     * supaya balasan lama di thread yang dipulihkan tetap terbaca sebagai
+     * baseline, bukan sebagai balasan baru.
+     */
+    fun readBaselineReply(profile: AccountProfile, onResult: (String) -> Unit) {
+        val webView = obtain(profile)
+        fun read() {
+            webView.evaluateJavascript("window.__kaitLastReply()") { value ->
+                onResult(parseJsString(value))
+            }
+        }
+        fun attempt(left: Int) {
+            if (warm[profile.id] !== webView) {
+                onResult("")
+                return
+            }
+            webView.evaluateJavascript(
+                "typeof window.__kaitLastReply === 'function'"
+            ) { ready ->
+                if (ready == "true") {
+                    read()
+                } else if (left > 0) {
+                    main.postDelayed({ attempt(left - 1) }, 1_000)
+                } else {
+                    onResult("")
                 }
             }
         }
@@ -496,15 +642,51 @@ class WebPool(
         webView.evaluateJavascript(
             "window.__kaitLastReply ? window.__kaitLastReply() : ''"
         ) { value ->
-            val text = runCatching {
-                org.json.JSONTokener(value ?: "\"\"").nextValue() as? String
-            }.getOrNull() ?: ""
-            onResult(text)
+            onResult(parseJsString(value))
+        }
+    }
+
+    private fun parseJsString(value: String?): String =
+        runCatching {
+            org.json.JSONTokener(value ?: "\"\"").nextValue() as? String
+        }.getOrNull() ?: ""
+
+    /** True bila balasan terakhir akun masih ditulis Muse. */
+    fun isReplyInProgress(accountId: String, onResult: (Boolean) -> Unit) {
+        val webView = warm[accountId]
+        if (webView == null) {
+            onResult(false)
+            return
+        }
+        webView.evaluateJavascript(
+            "window.__kaitWorking ? window.__kaitWorking() : false"
+        ) { value ->
+            onResult(value == "true")
         }
     }
 
     companion object {
         const val HOME_URL = "https://muse.ai"
         const val MAX_WARM = 6
+
+        // Domain yang boleh dimuat di WebView. Muse sendiri plus penyedia
+        // login yang dipakai halaman masuk. Domain lain dibuka di browser.
+        private val TRUSTED_HOSTS = listOf(
+            "muse.ai", "agent.meta.ai", "meta.com", "facebook.com",
+            "instagram.com", "accounts.google.com", "appleid.apple.com"
+        )
+
+        fun isTrustedHost(host: String): Boolean =
+            TRUSTED_HOSTS.any { host == it || host.endsWith(".$it") }
+
+        /** URL https tanpa userinfo/port aneh di domain tepercaya. */
+        fun isTrustedUrl(url: String): Boolean {
+            val uri = runCatching { URI(url) }.getOrNull() ?: return false
+            val host = uri.host?.lowercase() ?: return false
+            return uri.scheme.equals("https", ignoreCase = true) &&
+                uri.userInfo == null &&
+                (uri.port == -1 || uri.port == 443) &&
+                isTrustedHost(host)
+        }
     }
 }

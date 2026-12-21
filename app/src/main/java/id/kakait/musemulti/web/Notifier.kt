@@ -37,7 +37,7 @@ object Notifier {
             context, CHANNEL_MESSAGES, accountId.hashCode() * 31 + 1,
             "Pesan baru di $accountName",
             if (count <= 1) "Ada balasan baru dari Muse."
-            else "Ada $count balasan baru dari Muse.",
+            else "Ada $count pesan belum dibaca di Muse.",
             accountId
         )
     }
@@ -64,7 +64,7 @@ object Notifier {
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
         val notification = NotificationCompat.Builder(context, channel)
-            .setSmallIcon(R.mipmap.ic_launcher)
+            .setSmallIcon(R.drawable.ic_notification)
             .setContentTitle(title)
             .setContentText(text)
             .setAutoCancel(true)

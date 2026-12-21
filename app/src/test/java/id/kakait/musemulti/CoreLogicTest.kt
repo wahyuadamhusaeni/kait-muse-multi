@@ -34,6 +34,22 @@ class CoreLogicTest {
     }
 
     @Test
+    fun unlimitedQuotaAcceptedWithoutPercents() {
+        val q = QuotaInfo.parseBridgePayload(
+            """{"planName":"Unlimited","unlimited":true}"""
+        )
+        assertTrue(q?.unlimited == true)
+        assertNull(q?.weeklyUsedPercent)
+        assertNull(q?.additionalUsedPercent)
+    }
+
+    @Test
+    fun quotaWithoutPercentOrUnlimitedRejected() {
+        val q = QuotaInfo.parseBridgePayload("""{"unlimited":false}""")
+        assertNull(q)
+    }
+
+    @Test
     fun exportImportKeepsNameAndColorOnly() {
         val original = listOf(
             AccountProfile(name = "Utama", colorIndex = 2, detectedName = "Rahasia"),
@@ -52,10 +68,27 @@ class CoreLogicTest {
     fun museUrlValidation() {
         assertTrue(AccountProfile.isMuseUrl("https://muse.ai"))
         assertTrue(AccountProfile.isMuseUrl("https://app.muse.ai/chat/1"))
+        assertTrue(AccountProfile.isMuseUrl("https://muse.ai:443/chat"))
         assertFalse(AccountProfile.isMuseUrl("https://muse.ai.evil.com"))
         assertFalse(AccountProfile.isMuseUrl("https://evil-muse.ai"))
+        assertFalse(AccountProfile.isMuseUrl("https://muse.ai@evil.com"))
+        assertFalse(AccountProfile.isMuseUrl("https://muse.ai:8443/chat"))
         assertFalse(AccountProfile.isMuseUrl("http://muse.ai"))
         assertFalse(AccountProfile.isMuseUrl(""))
+    }
+
+    @Test
+    fun importRejectsUnknownFormatAndFutureVersion() {
+        val badFormat = """{"format":"lain","version":1,"profiles":[]}"""
+        assertTrue(runCatching { ProfileTransfer.importJson(badFormat) }.isFailure)
+        val future = """{"format":"${ProfileTransfer.FORMAT}","version":99,"profiles":[]}"""
+        assertTrue(runCatching { ProfileTransfer.importJson(future) }.isFailure)
+        val trimmed = ProfileTransfer.importJson(
+            """{"format":"${ProfileTransfer.FORMAT}","version":1,"profiles":[""" +
+                """{"name":"  Nama Panjang ${"x".repeat(80)}  ","colorIndex":3}]}"""
+        )
+        assertEquals(48, trimmed.single().name.length)
+        assertEquals(3, trimmed.single().colorIndex)
     }
 
     @Test
