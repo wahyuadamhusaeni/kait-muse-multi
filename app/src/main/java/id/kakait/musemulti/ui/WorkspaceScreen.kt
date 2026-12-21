@@ -319,7 +319,9 @@ fun WorkspaceScreen(state: AppState, accountId: String) {
                 ) {
                     val webView = state.pool.peek(accountId)
                     if (webView == null) state.toast = "Halaman belum siap."
-                    else webView.reload()
+                    else if (webView.url.isNullOrBlank() || webView.url == "about:blank") {
+                        webView.loadUrl(WebPool.HOME_URL)
+                    } else webView.reload()
                 }
                 BottomAction(
                     Icons.Filled.Menu,
