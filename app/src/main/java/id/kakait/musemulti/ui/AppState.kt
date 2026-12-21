@@ -486,6 +486,13 @@ class AppState(private val context: Context) : PageEvents {
         }
         toast = "Kuota ${current?.name ?: "akun"} belum terbaca. " +
             "Pastikan sudah login, lalu coba lagi."
+        // Belum login: tampilkan kartu dengan tombol muat ulang, jangan
+        // biarkan halaman blank putih tanpa jalan keluar.
+        if (current != null && (current.sessionExpired || current.quota == null)) {
+            pageErrors[accountId] =
+                "Belum login atau sesi belum terbentuk, jadi kuota belum bisa dibaca. " +
+                "Muat ulang halaman login, selesaikan login, lalu sinkronkan kuota lagi."
+        }
     }
 
     override fun onIdentity(accountId: String, name: String) {
@@ -533,6 +540,11 @@ class AppState(private val context: Context) : PageEvents {
                 vmName = if (vmName.isNotBlank()) vmName else it.vmName,
                 sessionExpired = expired
             )
+        }
+        // Baru saja login: bersihkan kartu belum login dan sinkron kuota sekali.
+        if (current.sessionExpired && !expired) {
+            pageErrors[accountId] = null
+            profile(accountId)?.let { pool.syncQuota(it, manual = false) }
         }
     }
 
