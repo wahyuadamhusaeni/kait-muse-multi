@@ -341,11 +341,70 @@ class WebPool(
                 isUserGesture: Boolean,
                 resultMsg: Message
             ): Boolean {
-                // Popup login dan sejenisnya diarahkan ke WebView yang sama
-                // supaya tidak membuka jendela kosong.
+                // Kontrak onCreateWindow mewajibkan WebView BARU sebagai
+                // jendela anak. Menyerahkan WebView induk yang sama ke
+                // transport membuat Chromium mengganti native contents
+                // induk dengan pending popup, dan proses mati (force
+                // close) saat link target _blank seperti Account Center
+                // diklik. Jadi buat WebView anak sungguhan, tangkap alamat
+                // pertamanya, lalu muat alamat itu di WebView akun yang
+                // sama supaya sesi login profil ini tetap dipakai dan
+                // tidak ada jendela kosong yang tertinggal.
                 val transport = resultMsg.obj as? WebView.WebViewTransport
                     ?: return false
-                transport.webView = view
+                val child = WebView(view.context)
+                child.settings.javaScriptEnabled = true
+                child.settings.domStorageEnabled = true
+                if (profilesAvailable()) {
+                    runCatching {
+                        WebViewCompat.setProfile(child, profile.webProfileName)
+                    }
+                }
+                var handedOff = false
+                fun handOff(uri: Uri): Boolean {
+                    if (handedOff) return true
+                    handedOff = true
+                    val scheme = uri.scheme?.lowercase()
+                    val target = when {
+                        isTrustedUrl(uri.toString()) -> uri.toString()
+                        scheme == "http" -> uri.toString()
+                            .replaceFirst("http://", "https://")
+                            .takeIf { isTrustedUrl(it) }
+                        else -> null
+                    }
+                    if (target != null) {
+                        view.loadUrl(target)
+                    } else {
+                        openExternal(uri)
+                    }
+                    child.post { destroy(child) }
+                    return true
+                }
+                child.webViewClient = object : WebViewClient() {
+                    override fun shouldOverrideUrlLoading(
+                        childView: WebView,
+                        request: WebResourceRequest
+                    ): Boolean {
+                        if (!request.isForMainFrame) return false
+                        return handOff(request.url)
+                    }
+
+                    override fun onPageStarted(
+                        childView: WebView,
+                        url: String,
+                        favicon: android.graphics.Bitmap?
+                    ) {
+                        // window.open(url) bisa langsung mulai memuat tanpa
+                        // melewati shouldOverrideUrlLoading.
+                        if (url != "about:blank") handOff(Uri.parse(url))
+                    }
+                }
+                child.webChromeClient = object : WebChromeClient() {
+                    override fun onCloseWindow(window: WebView) {
+                        destroy(window)
+                    }
+                }
+                transport.webView = child
                 resultMsg.sendToTarget()
                 return true
             }
